@@ -8,8 +8,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.core.db import Base, UTCDateTime
 from app.models.mixins import IdMixin, TimestampMixin, VersionMixin
 
-ADAPTER_TYPES = ("manual", "csv", "json_api", "mock")
-SYNC_ADAPTERS = ("json_api", "mock")
+ADAPTER_TYPES = ("manual", "csv", "json_api", "accesstrade", "mock")
+SYNC_ADAPTERS = ("json_api", "accesstrade", "mock")
 
 
 class Website(IdMixin, TimestampMixin, VersionMixin, Base):
@@ -38,6 +38,23 @@ class Website(IdMixin, TimestampMixin, VersionMixin, Base):
         extra = (self.config_json or {}).get("extra_hosts") or []
         hosts.update(h.lower() for h in extra if isinstance(h, str))
         return hosts
+
+    def _cfg_hosts(self, key: str) -> set[str]:
+        vals = (self.config_json or {}).get(key) or []
+        return {h.lower() for h in vals if isinstance(h, str)}
+
+    @property
+    def source_hosts(self) -> set[str]:
+        """Hosts allowed as evidence/source pages (own site + configured merchant/partner pages)."""
+        return self.allowed_hosts | self._cfg_hosts("source_hosts")
+
+    @property
+    def affiliate_hosts(self) -> set[str]:
+        return self._cfg_hosts("affiliate_hosts")
+
+    @property
+    def allowed_brand_slugs(self) -> set[str]:
+        return {b.lower() for b in ((self.config_json or {}).get("allowed_brand_slugs") or []) if isinstance(b, str)}
 
     @property
     def is_alias(self) -> bool:

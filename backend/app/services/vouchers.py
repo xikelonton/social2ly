@@ -23,7 +23,7 @@ from app.services.settings import is_globally_paused
 
 MATERIAL_FIELDS = (
     "brand_id", "external_id", "offer_key", "title", "description", "conditions", "source_url",
-    "landing_url", "starts_at", "expires_at", "commission_amount", "currency",
+    "landing_url", "affiliate_url", "starts_at", "expires_at", "commission_amount", "currency",
 )
 REQUIRED_FOR_REVIEW = ("expires_at", "source_url", "landing_url", "conditions")
 INELIGIBLE_STATUSES = ("expired", "revoked")
@@ -49,6 +49,8 @@ class VoucherInput:
     conditions: str = ""
     source_url: str | None = None
     landing_url: str | None = None
+    affiliate_url: str | None = None
+    source_provider: str | None = None
     starts_at: datetime | None = None
     expires_at: datetime | None = None
     commission_amount: Decimal | None = None
@@ -104,10 +106,14 @@ def validate_fields(website: Website, data: VoucherInput | Voucher, now: datetim
     issues: list[Issue] = []
     if not (data.title or "").strip():
         issues.append(Issue("title", "required", "Thiếu tiêu đề"))
-    for f in ("source_url", "landing_url"):
-        url = getattr(data, f)
-        if url and not is_url_allowed(url, website.allowed_hosts):
-            issues.append(Issue(f, "host_not_allowed", f"{f} phải là HTTPS thuộc domain {website.domain}"))
+    if data.landing_url and not is_url_allowed(data.landing_url, website.allowed_hosts):
+        issues.append(Issue("landing_url", "host_not_allowed", f"landing_url phải là HTTPS thuộc domain {website.domain}"))
+    if data.source_url and not is_url_allowed(data.source_url, website.source_hosts):
+        issues.append(Issue("source_url", "host_not_allowed",
+                            f"source_url phải là HTTPS thuộc {website.domain} hoặc source_hosts đã cấu hình"))
+    aff = getattr(data, "affiliate_url", None)
+    if aff and not is_url_allowed(aff, website.affiliate_hosts):
+        issues.append(Issue("affiliate_url", "host_not_allowed", "affiliate_url phải thuộc affiliate_hosts đã cấu hình"))
     if data.starts_at and data.expires_at and data.starts_at >= data.expires_at:
         issues.append(Issue("expires_at", "invalid_range", "Hạn dùng phải sau thời điểm bắt đầu"))
     if data.expires_at and data.expires_at <= now:
@@ -150,6 +156,9 @@ def on_material_change(db: Session, v: Voucher, actor_id: int | None, reason: st
     v.verified_at = None
     v.verified_by = None
     v.evidence_ref = None
+    from app.services.posts import invalidate_posts_for_voucher
+
+    invalidate_posts_for_voucher(db, v.id, actor_id, f"voucher_changed:{reason}")
 
 
 # ---------- commands ----------
@@ -173,7 +182,8 @@ def create_voucher(
         website_id=website.id, brand_id=brand.id, external_id=data.external_id or None,
         offer_key=data.offer_key or compute_offer_key(brand.slug, data.title, data.expires_at),
         title=data.title.strip(), description=data.description or "", conditions=data.conditions or "",
-        source_url=data.source_url, landing_url=data.landing_url, starts_at=data.starts_at,
+        source_url=data.source_url, landing_url=data.landing_url, affiliate_url=data.affiliate_url,
+        source_provider=data.source_provider, starts_at=data.starts_at,
         expires_at=data.expires_at, commission_amount=data.commission_amount if data.commission_amount is not None
         else brand.default_commission_amount, currency=data.currency or "VND", origin=origin, is_demo=is_demo,
         created_by=actor_id, status="unverified",
@@ -257,6 +267,9 @@ def revoke_voucher(db: Session, v: Voucher, actor_id: int, reason: str) -> Vouch
     prev = v.status
     v.status = "revoked"
     v.revoked_reason = reason.strip()[:500]
+    from app.services.posts import cancel_pending_posts
+
+    cancel_pending_posts(db, actor_id, f"voucher_revoked: {reason.strip()[:200]}", voucher_id=v.id)
     audit.record(db, actor_id=actor_id, action="voucher.revoke", object_type="voucher", object_id=v.id,
                  changes={"status": {"from": prev, "to": "revoked"}}, reason=reason)
     return v

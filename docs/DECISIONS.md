@@ -38,5 +38,20 @@
 - D12 Không có adapter WordPress trong M1: spec yêu cầu chỉ dùng khi schema có đủ thông tin ưu đãi — chưa có dữ liệu xác nhận. Nguồn hiện tại: nhập tay/CSV; json_api sẵn sàng khi chủ site cấp API.
 - D13 Compose: service `web` (nginx-unprivileged) phục vụ SPA + proxy `/api` cùng origin; Nginx host chỉ làm TLS. Không cần CORS.
 
+## Quyết định PO 2026-11-30
+- P1 `voucherhighlands.com.vn` là site riêng (không alias, không canonical).
+- P2 Nguồn voucher: AccessTrade (API chính thức, adapter `accesstrade`) + internet (nhập tay/CSV với evidence URL chính thức). Không crawler web tổng quát (spec §8).
+- P3 Nhóm/Page: không crawl Facebook (spec §8, §10.1). Danh sách ứng viên + quy trình xác minh thủ công trong docs/MARKETING_PLAN.md; đề xuất tạo Fanpage/Telegram riêng.
+
+## Decisions M2
+- D14 AccessTrade: `Authorization: Token <key>` từ secret_ref; `offers_informations?status=1`, phân trang page/limit (dừng khi trang rỗng hoặc < limit); `start_time/end_time` dạng ngày → hiểu theo Asia/Ho_Chi_Minh (00:00 / 23:59:59). Map `merchant` → brand qua `config_json.merchant_map`. `source_url` = offer.link (host thuộc `source_hosts`), `affiliate_url` = aff_link (host thuộc `affiliate_hosts`), `landing_url` = trang trên website mình theo `landing_url_template`.
+- D15 Voucher có thêm `affiliate_url`, `source_provider`. `source_url` kiểm theo website hosts + `source_hosts`; `landing_url` luôn thuộc website (traffic về site mình — spec §11).
+- D16 Chống trùng: khóa hàng destination (SELECT … FOR UPDATE) khi tạo/lên lịch post rồi kiểm tra post cùng `offer_key` trên destination trong `dedup_window_days` — chặn trùng xuyên 3 domain.
+- D17 Phân bổ khi cùng offer_key có ở nhiều website: chọn website theo `allocation_json` (weighted, deterministic theo destination). Website có `allowed_brand_slugs` chỉ nhận brand đó (2 site Highlands chỉ Highlands).
+- D18 Tách người duyệt: không tự duyệt bài mình tạo trừ khi `ALLOW_SELF_APPROVAL=true` (team 1 người).
+- D19 Link trong bài: mặc định URL trực tiếp website + UTM (spec §11); redirect `/r/{slug}` tùy chọn theo destination (`use_redirect`), luôn validate lại đích theo allowlist (chống open redirect).
+- D20 AI provider: interface + template provider mặc định (miễn phí). OpenAI/Ollama để sau (tùy chọn); validator facts áp dụng cho mọi provider.
+- D21 Banner: Pillow, font DejaVu Sans (hỗ trợ tiếng Việt), không dùng logo trừ khi brand.assets_json có ảnh kèm `rights_source`.
+
 ## Blockers (cần PO) — xem spec §18
 voucherhighlands.com.vn alias hay site riêng; API nguồn voucher từng site; danh sách Page/nhóm/channel + quyền Meta; affiliate network/SubID/webhook; VPS/DNS/SSL/backup.

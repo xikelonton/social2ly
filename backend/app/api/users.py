@@ -64,7 +64,11 @@ def patch_user(user_id: int, body: UserPatch, db: Session = DbDep, actor: User =
         if u.id == actor.id and "admin" not in new_roles:
             raise invalid("Không thể tự gỡ quyền admin của chính mình", code="self_lockout")
         changes["roles"] = {"from": u.roles, "to": new_roles}
-        u.role_rows = [UserRole(role=r) for r in new_roles]
+        # Diff instead of replacing the collection (avoids INSERT-before-DELETE unique violations).
+        for row in [r for r in u.role_rows if r.role not in new_roles]:
+            u.role_rows.remove(row)
+        have = {r.role for r in u.role_rows}
+        u.role_rows.extend(UserRole(role=r) for r in new_roles if r not in have)
     if body.active is not None:
         if u.id == actor.id and not body.active:
             raise invalid("Không thể tự vô hiệu hóa tài khoản của mình", code="self_lockout")

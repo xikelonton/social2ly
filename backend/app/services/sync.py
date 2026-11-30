@@ -19,7 +19,7 @@ from app.services import vouchers as vsvc
 from app.services.jobs import handler
 
 log = logging.getLogger("app.sync")
-BLOCKING = {"external_id_missing", "title_missing", "brand_missing", "invalid_range"}
+BLOCKING = {"external_id_missing", "title_missing", "brand_missing", "invalid_range", "landing_url_missing"}
 SKIP_REPORT_LIMIT = 100
 
 
@@ -123,10 +123,12 @@ def _upsert(db: Session, website: Website, brand: Brand, offer: NormalizedOffer,
         source_url=offer.source_url, landing_url=offer.landing_url, starts_at=offer.starts_at,
         expires_at=offer.expires_at, currency=offer.currency,
     )
+    if offer.affiliate_url is not None:
+        fields["affiliate_url"] = offer.affiliate_url
     if offer.commission_amount is not None:
         fields["commission_amount"] = offer.commission_amount
     if existing is None:
-        data = vsvc.VoucherInput(external_id=offer.external_id, **fields)
+        data = vsvc.VoucherInput(external_id=offer.external_id, source_provider=offer.source_provider, **fields)
         vsvc.create_voucher(db, website, brand, data, actor_id, origin="sync", now=now)
         return "created"
     if existing.status == "revoked":

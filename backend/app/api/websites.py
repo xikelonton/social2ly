@@ -44,6 +44,12 @@ def _validate_config(cfg: dict, adapter_type: str) -> None:
         raise invalid("Mock adapter bị cấm trong production", code="adapter_forbidden")
     if adapter_type == "json_api" and not cfg.get("endpoint"):
         raise invalid("json_api cần config_json.endpoint", code="adapter_config")
+    if adapter_type == "accesstrade" and not cfg.get("merchant_map"):
+        raise invalid("accesstrade cần config_json.merchant_map", code="adapter_config")
+    for key in ("source_hosts", "affiliate_hosts", "allowed_brand_slugs", "merchants"):
+        val = cfg.get(key, [])
+        if not isinstance(val, list) or not all(isinstance(h, str) for h in val):
+            raise invalid(f"{key} phải là danh sách chuỗi", code="adapter_config")
 
 
 def _validate_canonical(db: Session, website_id: int | None, canonical_id: int | None) -> None:

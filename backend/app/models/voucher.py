@@ -41,6 +41,8 @@ class Voucher(IdMixin, TimestampMixin, VersionMixin, Base):
     conditions: Mapped[str] = mapped_column(Text, nullable=False, default="")
     source_url: Mapped[str | None] = mapped_column(String(1000), nullable=True)
     landing_url: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    affiliate_url: Mapped[str | None] = mapped_column(String(1500), nullable=True)
+    source_provider: Mapped[str | None] = mapped_column(String(32), nullable=True)
     starts_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="unverified")

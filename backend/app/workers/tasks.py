@@ -43,3 +43,16 @@ def expire_vouchers() -> int:
         return n
     finally:
         db.close()
+
+
+@celery.task(name="hub.process_due_posts")
+def process_due_posts() -> dict:
+    from app.services.posts import process_due
+
+    db = _sessions()()
+    try:
+        stats = process_due(db)
+        db.commit()
+        return stats
+    finally:
+        db.close()

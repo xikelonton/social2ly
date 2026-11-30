@@ -65,7 +65,7 @@ def write_global_stop(body: GlobalStopIn, db: Session = DbDep, actor: User = ADM
 @router.get("/system/info")
 def system_info(_=READ):
     s = get_settings()
-    return {"app_env": s.app_env, "version": "0.2.0", "timezone": s.tz, "demo_mode": s.app_env == "demo",
+    return {"app_env": s.app_env, "version": "0.3.0", "timezone": s.tz, "demo_mode": s.app_env == "demo",
             "allowed_website_domains": sorted(s.allowed_domains)}
 
 

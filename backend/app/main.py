@@ -6,7 +6,7 @@ import uuid
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import auth, brands, ops, users, vouchers, websites
+from app.api import auth, brands, content, ops, users, vouchers, websites
 from app.core.config import get_settings
 from app.core.context import configure_logging, reset_request_id, set_request_id
 from app.core.errors import install_error_handlers
@@ -20,7 +20,7 @@ def create_app() -> FastAPI:
     configure_logging()
     app = FastAPI(
         title="2ly Social Marketing Hub API",
-        version="0.2.0",
+        version="0.3.0",
         openapi_url=f"{API_PREFIX}/openapi.json",
         docs_url=f"{API_PREFIX}/docs" if not s.is_production else None,
         redoc_url=None,
@@ -48,9 +48,10 @@ def create_app() -> FastAPI:
         return response
 
     install_error_handlers(app)
-    for r in (auth.router, users.router, websites.router, brands.router, vouchers.router, ops.router):
+    for r in (auth.router, users.router, websites.router, brands.router, vouchers.router, content.router, ops.router):
         app.include_router(r, prefix=API_PREFIX)
     app.include_router(ops.health_router)
+    app.include_router(content.public_router)
     app.include_router(ops.health_router, prefix=API_PREFIX, include_in_schema=False)
     return app
 

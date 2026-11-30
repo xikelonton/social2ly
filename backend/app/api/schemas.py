@@ -185,6 +185,7 @@ class VoucherCreate(BaseModel):
     conditions: str = Field(default="", max_length=5000)
     source_url: str | None = Field(default=None, max_length=1000)
     landing_url: str | None = Field(default=None, max_length=1000)
+    affiliate_url: str | None = Field(default=None, max_length=1500)
     starts_at: AwareDatetime | None = None
     expires_at: AwareDatetime | None = None
     commission_amount: Decimal | None = Field(default=None, ge=0, max_digits=14, decimal_places=2)
@@ -205,6 +206,7 @@ class VoucherPatch(BaseModel):
     conditions: str | None = Field(default=None, max_length=5000)
     source_url: str | None = Field(default=None, max_length=1000)
     landing_url: str | None = Field(default=None, max_length=1000)
+    affiliate_url: str | None = Field(default=None, max_length=1500)
     starts_at: AwareDatetime | None = None
     expires_at: AwareDatetime | None = None
     commission_amount: Decimal | None = Field(default=None, ge=0, max_digits=14, decimal_places=2)
@@ -233,6 +235,8 @@ class VoucherOut(ORM):
     conditions: str
     source_url: str | None
     landing_url: str | None
+    affiliate_url: str | None
+    source_provider: str | None
     starts_at: datetime | None
     expires_at: datetime | None
     status: str

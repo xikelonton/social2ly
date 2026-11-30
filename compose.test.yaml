@@ -38,6 +38,8 @@ services:
       COOKIE_SECURE: "false"
       DATABASE_URL: mysql+pymysql://hub:test-only-password@mariadb:3306/hub_test?charset=utf8mb4
       REDIS_URL: redis://redis:6379/0
+      MEDIA_DIR: /tmp/media
+      APP_BASE_URL: https://social.2ly.vn
     depends_on:
       mariadb: {condition: service_healthy}
       redis: {condition: service_healthy}

@@ -30,6 +30,8 @@ class NormalizedOffer:
     commission_amount: Decimal | None = None
     currency: str = "VND"
     issues: list[str] = field(default_factory=list)
+    affiliate_url: str | None = None
+    source_provider: str | None = None
 
 
 class SourceAdapter(Protocol):

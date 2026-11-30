@@ -36,6 +36,14 @@ class Settings(BaseSettings):
     source_fetch_max_pages: int = 50
     source_fetch_max_bytes: int = 5_000_000
 
+    media_dir: str = "./media"
+    media_max_bytes: int = 5_000_000
+    banner_font_path: str = ""
+    public_base_url: str = ""  # base for /r/{slug} redirect links; defaults to app_base_url
+    allow_self_approval: bool = False
+    publish_enabled: bool = False  # master switch for automatic providers (M3); default OFF
+    accesstrade_api_base: str = "https://api.accesstrade.vn/v1"
+
     @field_validator("app_env")
     @classmethod
     def _env(cls, v: str) -> str:

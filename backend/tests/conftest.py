@@ -10,6 +10,8 @@ os.environ.setdefault("COOKIE_SECURE", "false")
 os.environ.setdefault("REDIS_URL", "")
 _TMP = Path(tempfile.mkdtemp(prefix="hubtest-"))
 os.environ.setdefault("DATABASE_URL", f"sqlite:///{(_TMP / 'test.db').as_posix()}")
+os.environ.setdefault("MEDIA_DIR", str(_TMP / "media"))
+os.environ.setdefault("APP_BASE_URL", "https://social.2ly.vn")
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
