@@ -11,7 +11,7 @@ Prototype v0.1.0 đã giải nén ở `legacy/v0.1.0/` (chỉ tham khảo; FastA
 Windows 11, Python 3.11 (có 3.14), Node 24, npm 11, Docker 29 + Compose v5 (cần bật Docker Desktop). Git đã init (branch main), CHƯA commit. Git Bash: dùng `MSYS_NO_PATHCONV=1` khi truyền đường dẫn /configs vào container. Compose build (bake) lỗi trên Windows → build bằng `docker build -t 2ly-hub-api:latest --target runtime ./backend` (test: `-t hub-test-tests --target test`), rồi `docker compose up -d --no-build`. Target deploy: Ubuntu, Docker Compose.
 
 ## Trạng thái hiện tại (cập nhật 2026-11-30)
-**M1 hoàn thành code + test** — chi tiết & kết quả test thực tế: docs/PROGRESS.md. Chờ user: (1) quyết định commit/remote (chưa commit, chưa có remote), (2) PO nghiệm thu.
+**M1 hoàn thành code + test** — chi tiết & kết quả test thực tế: docs/PROGRESS.md. Đã push commit 820fd05 lên origin main (github.com/xikelonton/social2ly). Chờ PO nghiệm thu.
 - Backend: `cd backend && .venv/Scripts/python -m pytest -p no:logging` (89 pass), `.venv/Scripts/ruff check app tests`.
 - Frontend: `cd frontend && npm run typecheck && npm test && npm run build` (42 pass).
 - Stack local `hub` có thể đang chạy: web http://127.0.0.1:18091 (18080 bị process khác chiếm). `.env` local gitignored; admin test local tạo bằng `app.cli create-admin` (mật khẩu không ghi vào repo). Dừng: `docker compose down` (`-v` xóa DB).

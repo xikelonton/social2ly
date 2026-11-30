@@ -41,7 +41,7 @@ Gate M1 (spec §16):
 - Chưa test backup/restore trên staging thật. Script đã có nhưng chưa chạy được trên Ubuntu.
 - `docker compose build` (bake) lỗi trên Windows/Docker Desktop. Đã có cách khắc phục trong OPERATIONS.md §8. Chưa kiểm chứng trên Ubuntu.
 - Chưa có ảnh chụp UI (chưa chạy trình duyệt tự động trong phiên này).
-- Chưa commit git và chưa có remote.
+- Đã commit `820fd05` và push lên `origin/main`. Chưa có CI.
 
 ### Bước tiếp theo (M2)
 Destinations/group rules và thu hồi quyền; campaign + phân bổ; template nội dung + validator facts; banner Pillow 1080×1080/1350; approval theo `content_hash`; calendar (lưu UTC, hiển thị giờ VN); tracking link/UTM chống open redirect; dedup `offer_key` xuyên domain trong transaction.
