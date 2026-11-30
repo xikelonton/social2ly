@@ -3,7 +3,19 @@ import { AuthProvider } from './components/AuthProvider';
 import { RequireAuth, RequireRole } from './components/Guards';
 import { Layout } from './components/Layout';
 import { SystemStatusProvider } from './components/SystemStatus';
+import { ApprovalPage } from './pages/ApprovalPage';
+import { AssistantPage } from './pages/AssistantPage';
 import { AuditPage } from './pages/AuditPage';
+import { CalendarPage } from './pages/CalendarPage';
+import { CampaignDetailPage } from './pages/CampaignDetailPage';
+import { CampaignsPage } from './pages/CampaignsPage';
+import { AffiliatePage } from './pages/AffiliatePage';
+import { AnalyticsPage } from './pages/AnalyticsPage';
+import { DestinationDetailPage } from './pages/DestinationDetailPage';
+import { DestinationsPage } from './pages/DestinationsPage';
+import { NotificationsPage } from './pages/NotificationsPage';
+import { PostDetailPage } from './pages/PostDetailPage';
+import { PostsPage } from './pages/PostsPage';
 import { BrandsPage } from './pages/BrandsPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { LoginPage } from './pages/LoginPage';
@@ -59,6 +71,39 @@ export function App() {
             }
           />
           <Route path="vouchers/:id" element={<VoucherDetailPage />} />
+          <Route path="destinations" element={<DestinationsPage />} />
+          <Route path="destinations/:id" element={<DestinationDetailPage />} />
+          <Route path="campaigns" element={<CampaignsPage />} />
+          <Route path="campaigns/:id" element={<CampaignDetailPage />} />
+          <Route path="posts" element={<PostsPage />} />
+          <Route path="posts/:id" element={<PostDetailPage />} />
+          <Route path="approval" element={<ApprovalPage />} />
+          <Route path="calendar" element={<CalendarPage />} />
+          <Route
+            path="assistant"
+            element={
+              <RequireRole roles={['operator', 'reviewer']}>
+                <AssistantPage />
+              </RequireRole>
+            }
+          />
+          <Route path="notifications" element={<NotificationsPage />} />
+          <Route
+            path="analytics"
+            element={
+              <RequireRole roles={['analyst']}>
+                <AnalyticsPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="affiliate"
+            element={
+              <RequireRole roles={['analyst', 'editor']}>
+                <AffiliatePage />
+              </RequireRole>
+            }
+          />
           <Route
             path="users"
             element={

@@ -11,12 +11,11 @@ Prototype v0.1.0 đã giải nén ở `legacy/v0.1.0/` (chỉ tham khảo; FastA
 Windows 11, Python 3.11 (có 3.14), Node 24, npm 11, Docker 29 + Compose v5 (cần bật Docker Desktop). Git đã init (branch main), CHƯA commit. Git Bash: dùng `MSYS_NO_PATHCONV=1` khi truyền đường dẫn /configs vào container. Compose build (bake) lỗi trên Windows → build bằng `docker build -t 2ly-hub-api:latest --target runtime ./backend` (test: `-t hub-test-tests --target test`), rồi `docker compose up -d --no-build`. Target deploy: Ubuntu, Docker Compose.
 
 ## Trạng thái hiện tại (cập nhật 2026-11-30)
-User yêu cầu làm liên tục M2→M3→M4, tự duyệt theo đề xuất (docs/DECISIONS.md P1-P3, D14-D28), review sau. Commit+push origin main sau mỗi milestone.
-- M1 push 820fd05; M2 backend push 1c8eb96.
-- M2 frontend: XONG (65 test). M3+M4 backend: XONG (migrations 0003/0004; publisher+providers Telegram/Facebook/mock, notifications, credential mã hóa; affiliate orders + AccessTrade order-list + CSV + webhook HMAC; analytics/export/recommendations; CI .github/workflows/ci.yml). 149 test pass SQLite. Docs API/OPERATIONS/SECURITY/DECISIONS đã cập nhật M2-M4.
-- ĐANG CHẠY/CHƯA: subagent frontend M3/M4 (post attempts/retry/reconcile, credential, notifications, analytics, affiliate); MariaDB run cho 149 test; chưa commit M2-frontend/M3/M4.
-- CÒN LẠI: build images + full stack E2E + backup/restore test trên stack local; PROGRESS.md, CHANGELOG 1.0.0, README; export openapi; commit+push.
-- Test: `cd backend && .venv/Scripts/python -m pytest -p no:logging`; MariaDB: `docker build -q --target test -t hub-test-tests ./backend && docker compose -f compose.test.yaml run --rm tests python -m pytest -p no:logging -p no:cacheprovider`.
+**v1.0.0: M1–M4 code xong, đã push origin main. Chờ PO review/nghiệm thu.** Chi tiết + kết quả test: docs/PROGRESS.md; quyết định: docs/DECISIONS.md (P1-P3, D1-D28); kế hoạch kênh: docs/MARKETING_PLAN.md.
+- Backend 149 test (SQLite + MariaDB), frontend 100 test, smoke 7/7, backup/restore OK trên stack local.
+- Stack local `hub` có thể đang chạy (web http://127.0.0.1:18091; `.env` local gitignored; user test *@example.com chỉ local). Dừng: `docker compose down`.
+- Việc tiếp theo phụ thuộc PO: AccessTrade key, nhóm đã xác minh, Page/Telegram + token, VPS/DNS. Chưa làm: M16 Video, M17 SEO, GA4 Data API, AI provider.
+- Test: `cd backend && .venv/Scripts/python -m pytest -p no:logging`; MariaDB: `docker build -q --target test -t hub-test-tests ./backend && docker compose -f compose.test.yaml run --rm tests python -m pytest -p no:logging -p no:cacheprovider`; frontend: `cd frontend && npm run typecheck && npm test && npm run build`.
 
 ## Quy tắc bắt buộc (tóm tắt)
 - Không voucher giả trong production; seed demo tách riêng, `is_demo`, script từ chối chạy khi APP_ENV=production.

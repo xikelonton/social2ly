@@ -1,47 +1,81 @@
 # Tiến độ & kết quả kiểm thử
 
-## Milestone 1 — 2026-11-30 — trạng thái: hoàn thành code, chờ PO nghiệm thu
+**Phiên bản 1.0.0 — 2026-11-30.** Đã code xong M1–M4 và kiểm thử trên môi trường local. Cần **PO nghiệm thu** và chạy thử trên staging Ubuntu.
+PO yêu cầu làm liên tục, tạm duyệt theo đề xuất trong [DECISIONS.md](DECISIONS.md) (P1–P3, D1–D28) và review sau.
 
-Gate M1 (spec §16):
-- **3 domain đã cấu hình**: đạt. Nạp từ `configs/websites.example.yaml` (tỷ trọng 60/20/20); có test và đã chạy E2E.
-- **Demo không publish**: đạt. Voucher demo luôn có lý do `demo_never_published`; `seed-demo` bị từ chối ở staging/production; có test.
-- **Test source + expiry**: đạt. Xem các test sync/expiry/stale bên dưới.
+## Gate theo spec §16
+| Milestone | Gate | Kết quả |
+|---|---|---|
+| M1 | 3 domain cấu hình; demo không publish; test source + expiry | Đạt (có test, đã chạy E2E) |
+| M2 | Luồng từ draft đến đăng thủ công hoàn chỉnh; dedup xuyên domain | Đạt: test `test_full_draft_to_manual_flow` và E2E trên stack thật (beat thật chuyển bài sang MANUAL_READY). Cùng một ưu đãi có ở 3 domain chỉ tạo ra 1 bài cho mỗi nhóm |
+| M3 | Có mock test; live test chỉ khi có quyền; xử lý đúng pause/unknown | Đạt với mock và với provider thật được mock HTTP. **Chưa live test**: chưa có Page/channel nào được cấp quyền, và `PUBLISH_MODE=off` là mặc định |
+| M4 | E2E, restore, vận hành, owner sign-off | E2E (API và stack) đạt; backup/restore trên MariaDB local đạt. **Còn chờ** staging Ubuntu và owner sign-off |
 
-### Kết quả kiểm thử thực tế (đã chạy, không suy đoán)
+## Kết quả kiểm thử thực tế (lần chạy cuối, không suy đoán)
 | Bộ test | Môi trường | Kết quả |
 |---|---|---|
-| Backend unit + integration (`pytest`) | Windows, Python 3.11, SQLite | **89 passed** (87 nghiệp vụ + 2 migration) |
-| Cùng bộ test | Docker, Python 3.12, **MariaDB 11.4 + Redis 7.4** (`compose.test.yaml`) | **87 passed** (lần chạy đầy đủ cuối) + **2 passed** test migration chạy riêng |
-| Lint (`ruff check app tests`) | — | Sạch |
-| Frontend `typecheck` / `vitest` / `build` | Node 24 | Không lỗi / **42 passed** / build OK (JS 76 kB gzip) |
-| E2E qua API trên stack Compose thật (mariadb, redis, migrate, api, worker, beat) | Docker Desktop | Đạt: login, `/me`, 3 website, tạo + verify voucher, sync qua outbox → Celery worker (job `succeeded`, tạo 1 voucher), global stop chặn eligibility, audit không chứa mật khẩu |
-| `scripts/smoke-test.sh` qua container `web` | Docker Desktop | **7/7 PASS** (web, live, ready db+redis, 401, openapi, 404, đúng 1 beat). CSP và X-Frame-Options có trên `/` và `/assets/`, SPA route trả 200 |
+| Backend unit + integration | Windows, Python 3.11, SQLite | **149 passed** |
+| Cùng bộ test | Docker, Python 3.12, MariaDB 11.4 + Redis 7.4 | **149 passed** |
+| Lint `ruff check app tests` | — | Sạch |
+| Frontend typecheck / vitest / build | Node 24 | Không lỗi / **100 passed** / build OK (JS 107 kB gzip) |
+| Migration up/down/up và kiểm tra drift so với models | SQLite + MariaDB | Đạt |
+| Nâng cấp tăng dần trên dữ liệu M1 có sẵn (0001 → 0004) | Stack Compose, MariaDB | Đạt |
+| E2E trên stack thật: admin tạo user theo role → voucher đã xác minh → nhóm (verify) → campaign → generate (banner 1080×1350 ghi vào volume) → submit → approve (người khác) → schedule → beat → MANUAL_READY → queue → xác nhận permalink | Docker Desktop | Đạt |
+| Click qua web `/r/{slug}`: 302 kèm UTM; click bot bị lọc | Docker Desktop | Đạt (2 click người dùng, 1 bot) |
+| Import đơn CSV → analytics: EPC 750, conversion 0.5, CTR N/A; export CSV có BOM | Docker Desktop | Đạt |
+| `scripts/backup.sh` → ghi thêm dữ liệu → `scripts/restore.sh --yes` → số bản ghi trở lại như trước backup, version 0004, smoke test 7/7 | Docker Desktop (Git Bash) | Đạt |
+| `scripts/smoke-test.sh` | Docker Desktop | **7/7 PASS**; CSP có trên `/`, `/assets/` và các route SPA |
 
-Đối chiếu ma trận test spec §15 (phần thuộc M1):
-- **Voucher hết hạn / chưa xác minh / stale bị chặn**: có test. Nằm trong `eligibility_reasons`; việc chặn ở bước lên lịch/xuất bản sẽ nối vào ở M2/M3.
-- **Source đổi sau khi duyệt → hủy hiệu lực**: có test. Voucher bị hủy xác minh; phần hủy approval của post thuộc M2.
-- **Hai worker cùng nhận một job → chỉ một bên claim được**: có test, chạy trên cả SQLite và MariaDB.
-- **Sai timezone / expiry → 422 hoặc chuẩn hóa về UTC**: có test.
-- **Token / secret thiếu → fail closed, không ghi secret**: có test (adapter `json_api` thiếu `secret_ref`; config chứa secret bị từ chối).
-- **URL ngoài allowlist hoặc trỏ vào mạng nội bộ → chặn SSRF**: có test (netguard: redirect, IP literal, IP nội bộ, userinfo, port).
-- **Sai quyền → 403**: có test (ma trận RBAC).
-- **API trả 429 → tôn trọng Retry-After, retry có giới hạn**: có test (fetch nguồn).
-- **Demo mode → không publish thật**: có test.
+### Đối chiếu ma trận test spec §15
+| Test | Kết quả |
+|---|---|
+| Voucher hết hạn, chưa xác minh hoặc stale → chặn lên lịch và publish | Có test (guard, eligibility) |
+| Nguồn đổi sau khi duyệt → hủy duyệt, không đăng | Có test (`test_source_change_after_approval_blocks`, sync) |
+| Nhóm không cho affiliate hoặc bị thu hồi quyền → chặn queue và publish | Có test (`test_unverified_group_is_locked`, `test_revoke_group_cancels_pending_and_blocks`) |
+| Hai worker chạy cùng một job → chỉ một bên claim được, không gửi trùng | Có test (`test_two_workers_claim_job_once`, `test_two_claimers_only_one_wins`) |
+| Cùng ưu đãi ở 3 domain, cùng một nhóm → chặn trùng | Có test |
+| Sai timezone hoặc hạn dùng → 422 hoặc chuẩn hóa về UTC | Có test |
+| Đổi nội dung sau khi duyệt → bài quay về DRAFT | Có test |
+| API trả 429 → tôn trọng Retry-After, retry có giới hạn | Có test (nguồn, publisher, Telegram) |
+| Provider timeout không rõ kết quả → UNKNOWN, không tự retry | Có test |
+| Token thiếu hoặc hết hạn → fail closed, cảnh báo, không ghi secret ra ngoài | Có test |
+| Luồng nhóm thủ công → không tự đăng; permalink và trạng thái có audit | Có test |
+| URL ngoài allowlist hoặc mạng nội bộ → chặn SSRF và open redirect | Có test |
+| Sai quyền → 403 | Có test (ma trận RBAC và các test theo chức năng) |
+| Webhook affiliate gửi lặp hoặc đảo trạng thái → không cộng hoa hồng hai lần, reversal đúng | Có test |
+| Backup/restore | Đạt trên local; **chưa chạy trên staging** |
+| Demo mode → không publish thật, không trộn số liệu thật | Có test |
 
-### Bug phát hiện nhờ test trên MariaDB thật (đã sửa)
-- MariaDB `DATETIME` mặc định cắt micro-giây. Hậu quả: mỗi lần sync đều coi voucher là "đã thay đổi", sinh revision giả và tự hủy xác minh. Đã sửa bằng `DATETIME(6)` (D8).
+### Bug phát hiện và đã sửa trong quá trình làm
+1. MariaDB `DATETIME` cắt mất micro-giây, gây revision giả khi sync. Đã sửa bằng `DATETIME(6)`.
+2. PATCH roles của user vi phạm unique constraint.
+3. nginx container web chưa proxy `/r/`.
+4. CSP bị mất ở các location có `add_header` riêng.
+5. Frontend thiếu `.dockerignore`, image build có thể hỏng.
 
-### Chức năng chưa hoàn thành / giới hạn còn lại
-- **Chưa có post, nên chưa có xuất bản**: group/destination, campaign, template/banner, approval, calendar, UTM/tracking thuộc **M2**. Fanpage/Telegram/Group Assistant thuộc **M3**. Analytics/affiliate/GA4 thuộc **M4**.
-- Chưa có adapter nguồn thật cho 3 website: chưa có API hay schema (blocker §18). Hiện dùng nhập tay/CSV; adapter `json_api` sẵn sàng khi chủ site cung cấp API.
-- Chưa có adapter WordPress (D12).
-- Dashboard tính cảnh báo link phía client trên mẫu tối đa 100 voucher; chưa có endpoint tổng hợp riêng.
-- `react-router` v6 còn 2 cảnh báo mức moderate (open redirect qua backslash; một lỗi chỉ ảnh hưởng SSR). Đã giảm rủi ro bằng cách chỉ chấp nhận redirect trong app. Cần cân nhắc nâng lên v7.
-- Chưa có CI pipeline và dependency scan (dự kiến M4).
-- Chưa test backup/restore trên staging thật. Script đã có nhưng chưa chạy được trên Ubuntu.
-- `docker compose build` (bake) lỗi trên Windows/Docker Desktop. Đã có cách khắc phục trong OPERATIONS.md §8. Chưa kiểm chứng trên Ubuntu.
-- Chưa có ảnh chụp UI (chưa chạy trình duyệt tự động trong phiên này).
-- Đã commit `820fd05` và push lên `origin/main`. Chưa có CI.
+## Chưa hoàn thành / giới hạn
+**Cần PO hoặc quyền truy cập:**
+- Access key AccessTrade và tên merchant thật. Adapter mới test với dữ liệu mock theo tài liệu; múi giờ của API chưa được xác nhận (D22).
+- Danh sách nhóm đã xác minh. Danh sách ứng viên trong [MARKETING_PLAN.md](MARKETING_PLAN.md) **chưa được xác minh**.
+- Page và Telegram channel của mình, Meta App Review, Page token, bot token. **Chưa có live smoke test nào.**
+- VPS Ubuntu, DNS và SSL cho `social.2ly.vn`, nơi lưu backup bên ngoài máy chủ.
 
-### Bước tiếp theo (M2)
-Destinations/group rules và thu hồi quyền; campaign + phân bổ; template nội dung + validator facts; banner Pillow 1080×1080/1350; approval theo `content_hash`; calendar (lưu UTC, hiển thị giờ VN); tracking link/UTM chống open redirect; dedup `offer_key` xuyên domain trong transaction.
+**Chưa làm (P1/P2, theo spec §16 được phép cắt trước guardrails):**
+- Video (M16), SEO/GSC (M17).
+- GA4 Data API: click từ link trực tiếp + UTM cần đo bằng GA4 trên website.
+- Provider AI OpenAI/Ollama (đã có interface; hiện chỉ dùng template).
+- A/B theo biến thể nội dung (hiện A/B được làm qua phân bổ website + so sánh EPC).
+
+**Kỹ thuật:**
+- Chưa có ảnh chụp UI (chưa chạy trình duyệt tự động).
+- `react-router` v6 còn 2 cảnh báo mức moderate; nên nâng lên v7.
+- CI chưa chạy trên GitHub; file workflow đã có nhưng chưa xem kết quả lần chạy đầu.
+- `docker compose build` (bake) lỗi trên Windows; trên Ubuntu chưa kiểm chứng. Xem OPERATIONS §8.
+- Bảng analytics lấy dữ liệu theo nhóm trực tiếp từ DB; cần đo p95 khi có dữ liệu cỡ pilot (10.000 bài).
+- Rủi ro DNS rebinding khi fetch nguồn (xem SECURITY).
+
+## Bước tiếp theo đề xuất
+1. PO review các commit và tài liệu; cấp access key AccessTrade; xác nhận merchant.
+2. Triển khai lên staging Ubuntu theo OPERATIONS; chạy CI; test restore trên staging.
+3. Operator xác minh 5–10 nhóm đầu tiên; tạo Fanpage và Telegram channel.
+4. Đăng thủ công 1–2 tuần (`PUBLISH_MODE=off`). Sau đó bật `live` cho Page/Telegram khi đã có quyền và đã live smoke test.

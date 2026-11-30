@@ -188,6 +188,12 @@ export function VouchersPage() {
                       <div className="truncate">
                         <ExtLink href={v.source_url} />
                       </div>
+                      {v.source_provider && <div className="muted">Nguồn: {v.source_provider}</div>}
+                      {v.affiliate_url && (
+                        <div className="truncate">
+                          <ExtLink href={v.affiliate_url}>affiliate</ExtLink>
+                        </div>
+                      )}
                       <div className="muted">Xác minh: {formatVN(v.verified_at)}</div>
                     </td>
                     <td>

@@ -14,6 +14,7 @@ export interface VoucherFormState {
   conditions: string;
   source_url: string;
   landing_url: string;
+  affiliate_url: string;
   starts_at: string;
   expires_at: string;
   commission_amount: string;
@@ -31,6 +32,7 @@ export function voucherToForm(v?: Voucher): VoucherFormState {
     conditions: v?.conditions ?? '',
     source_url: v?.source_url ?? '',
     landing_url: v?.landing_url ?? '',
+    affiliate_url: v?.affiliate_url ?? '',
     starts_at: isoToLocalInput(v?.starts_at),
     expires_at: isoToLocalInput(v?.expires_at),
     commission_amount: v?.commission_amount ?? '',
@@ -49,6 +51,7 @@ export function buildCreate(f: VoucherFormState): VoucherCreate {
     conditions: f.conditions,
     source_url: blankToNull(f.source_url),
     landing_url: blankToNull(f.landing_url),
+    affiliate_url: blankToNull(f.affiliate_url),
     starts_at: localInputToIso(f.starts_at),
     expires_at: localInputToIso(f.expires_at),
     commission_amount: blankToNull(f.commission_amount),
@@ -75,6 +78,7 @@ export function buildPatch(initial: VoucherFormState, f: VoucherFormState, versi
       case 'external_id':
       case 'source_url':
       case 'landing_url':
+      case 'affiliate_url':
       case 'commission_amount':
         body[k] = blankToNull(f[k]);
         break;
@@ -171,6 +175,14 @@ export function VoucherForm({
         </Field>
         <Field label="URL landing" htmlFor="v-landing" error={errs.landing_url} hint="HTTPS, thuộc domain website">
           <input id="v-landing" type="url" value={f.landing_url} onChange={(e) => set('landing_url', e.target.value)} maxLength={1000} />
+        </Field>
+        <Field
+          label="URL affiliate"
+          htmlFor="v-affiliate"
+          error={errs.affiliate_url}
+          hint="Link affiliate đã cấp (ví dụ AccessTrade); để trống nếu dùng landing"
+        >
+          <input id="v-affiliate" type="url" value={f.affiliate_url} onChange={(e) => set('affiliate_url', e.target.value)} maxLength={1500} />
         </Field>
         <Field label="Bắt đầu (giờ Việt Nam)" htmlFor="v-starts" error={errs.starts_at}>
           <input id="v-starts" type="datetime-local" value={f.starts_at} onChange={(e) => set('starts_at', e.target.value)} />

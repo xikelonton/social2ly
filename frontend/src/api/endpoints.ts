@@ -1,7 +1,40 @@
 /** Typed wrappers around the /api/v1 endpoints (see backend/app/api/*.py). */
-import { request, type Query } from './client';
+import { request, requestBlob, type Query } from './client';
 import type {
+  AffiliateImportCommit,
+  AffiliateImportPreview,
+  AffiliateOrder,
+  AffiliateOrderEvent,
+  AffiliateSyncStarted,
+  AnalyticsSummary,
+  BreakdownBy,
+  BreakdownRow,
+  CredentialCheck,
+  CredentialIn,
+  ExportKind,
+  Notification,
+  PublishAttempt,
+  ReconcileIn,
+  Recommendations,
+  Approval,
+  AssistantQueue,
   AuditEntry,
+  BannerSize,
+  Campaign,
+  CampaignCreate,
+  CampaignPatch,
+  Destination,
+  DestinationCreate,
+  DestinationPatch,
+  DestinationRevokeResult,
+  DestinationVerifyIn,
+  GenerateIn,
+  GenerateResult,
+  ManualConfirmIn,
+  Media,
+  Post,
+  PostPatch,
+  Template,
   Brand,
   BrandCreate,
   BrandPatch,
@@ -95,4 +128,110 @@ export const api = {
   },
 
   audit: (query: Query) => request<Page<AuditEntry>>('/audit', { query }),
+
+  /* ---------- M2: destinations ---------- */
+  destinations: (query: Query) => request<Page<Destination>>('/destinations', { query }),
+  allDestinations: (query: Query = {}) => fetchAll<Destination>('/destinations', query),
+  destination: (id: number) => request<Destination>(`/destinations/${id}`),
+  createDestination: (body: DestinationCreate) => request<Destination>('/destinations', { method: 'POST', body }),
+  patchDestination: (id: number, body: DestinationPatch) =>
+    request<Destination>(`/destinations/${id}`, { method: 'PATCH', body }),
+  verifyDestination: (id: number, body: DestinationVerifyIn) =>
+    request<Destination>(`/destinations/${id}/verify`, { method: 'POST', body }),
+  revokeDestination: (id: number, version: number, reason: string) =>
+    request<DestinationRevokeResult>(`/destinations/${id}/revoke`, { method: 'POST', body: { version, reason } }),
+
+  /* ---------- M2: templates ---------- */
+  allTemplates: () => fetchAll<Template>('/templates'),
+
+  /* ---------- M2: campaigns ---------- */
+  campaigns: (query: Query) => request<Page<Campaign>>('/campaigns', { query }),
+  allCampaigns: () => fetchAll<Campaign>('/campaigns'),
+  campaign: (id: number) => request<Campaign>(`/campaigns/${id}`),
+  createCampaign: (body: CampaignCreate, idempotencyKey: string) =>
+    request<Campaign>('/campaigns', { method: 'POST', body, headers: { 'Idempotency-Key': idempotencyKey } }),
+  patchCampaign: (id: number, body: CampaignPatch) => request<Campaign>(`/campaigns/${id}`, { method: 'PATCH', body }),
+  generatePosts: (id: number, body: GenerateIn, idempotencyKey: string) =>
+    request<GenerateResult>(`/campaigns/${id}/generate`, {
+      method: 'POST',
+      body,
+      headers: { 'Idempotency-Key': idempotencyKey },
+    }),
+
+  /* ---------- M2: posts ---------- */
+  posts: (query: Query) => request<Page<Post>>('/posts', { query }),
+  post: (id: number) => request<Post>(`/posts/${id}`),
+  postApprovals: (id: number) => request<Approval[]>(`/posts/${id}/approvals`),
+  patchPost: (id: number, body: PostPatch) => request<Post>(`/posts/${id}`, { method: 'PATCH', body }),
+  regeneratePost: (id: number, version: number) =>
+    request<Post>(`/posts/${id}/regenerate`, { method: 'POST', body: { version } }),
+  createBanner: (id: number, version: number, size: BannerSize) =>
+    request<Post>(`/posts/${id}/banner`, { method: 'POST', body: { version, size } }),
+  submitPost: (id: number, version: number) => request<Post>(`/posts/${id}/submit`, { method: 'POST', body: { version } }),
+  approvePost: (id: number, version: number, note: string | null = null) =>
+    request<Post>(`/posts/${id}/approve`, { method: 'POST', body: { version, note } }),
+  rejectPost: (id: number, version: number, reason: string) =>
+    request<Post>(`/posts/${id}/reject`, { method: 'POST', body: { version, reason } }),
+  revokePostApproval: (id: number, version: number, reason: string) =>
+    request<Post>(`/posts/${id}/revoke-approval`, { method: 'POST', body: { version, reason } }),
+  schedulePost: (id: number, version: number, scheduled_at: string | null) =>
+    request<Post>(`/posts/${id}/schedule`, { method: 'POST', body: { version, scheduled_at } }),
+  cancelPost: (id: number, version: number, reason: string) =>
+    request<Post>(`/posts/${id}/cancel`, { method: 'POST', body: { version, reason } }),
+  manualConfirm: (id: number, body: ManualConfirmIn) =>
+    request<Post>(`/posts/${id}/manual-confirm`, { method: 'POST', body }),
+
+  /* ---------- M2: media, calendar, assistant ---------- */
+  media: (id: number) => request<Media>(`/media/${id}`),
+  mediaFile: (id: number) => requestBlob(`/media/${id}/file`),
+  calendar: (query: { start: string; end: string; destination_id?: string | number; website_id?: string | number }) =>
+    request<Post[]>('/calendar', { query }),
+  assistantQueue: () => request<AssistantQueue>('/assistant/queue'),
+  /* ---------- M3: publishing ops ---------- */
+  postAttempts: (id: number) => request<PublishAttempt[]>(`/posts/${id}/attempts`),
+  retryPost: (id: number, version: number) => request<Post>(`/posts/${id}/retry`, { method: 'POST', body: { version } }),
+  reconcilePost: (id: number, body: ReconcileIn) => request<Post>(`/posts/${id}/reconcile`, { method: 'POST', body }),
+  setCredential: (id: number, body: CredentialIn) =>
+    request<Destination>(`/destinations/${id}/credential`, { method: 'PUT', body }),
+  deleteCredential: (id: number) => request<Destination>(`/destinations/${id}/credential`, { method: 'DELETE' }),
+  checkCredential: (id: number) => request<CredentialCheck>(`/destinations/${id}/check-credentials`, { method: 'POST' }),
+  pauseDestination: (id: number, version: number, reason: string) =>
+    request<Destination>(`/destinations/${id}/pause`, { method: 'POST', body: { version, reason } }),
+  resumeDestination: (id: number, version: number, note: string | null = null) =>
+    request<Destination>(`/destinations/${id}/resume`, { method: 'POST', body: { version, note } }),
+  notifications: (query: Query) => request<Page<Notification>>('/notifications', { query }),
+  unackedNotificationCount: async () => {
+    const res = await request<Page<Notification>>('/notifications', { query: { unacked: true, page_size: 1 } });
+    return typeof res?.total === 'number' ? res.total : 0;
+  },
+  ackNotification: (id: number) => request<Notification>(`/notifications/${id}/ack`, { method: 'POST' }),
+
+  /* ---------- M4: analytics ---------- */
+  analyticsSummary: (query: Query) => request<AnalyticsSummary>('/analytics/summary', { query }),
+  analyticsBreakdown: (by: BreakdownBy, query: Query) =>
+    request<{ items: BreakdownRow[] }>(`/analytics/${by}`, { query }).then((r) => r.items),
+  analyticsRecommendations: (query: Query) => request<Recommendations>('/analytics-recommendations', { query }),
+  analyticsExport: (kind: ExportKind, start: string, end: string) =>
+    requestBlob('/analytics-export', { query: { kind, start, end }, headers: { Accept: 'text/csv' } }),
+
+  /* ---------- M4: affiliate ---------- */
+  affiliateOrders: (query: Query) => request<Page<AffiliateOrder>>('/affiliate/orders', { query }),
+  affiliateOrderEvents: (id: number) => request<AffiliateOrderEvent[]>(`/affiliate/orders/${id}/events`),
+  affiliateImportPreview: (file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return request<AffiliateImportPreview>('/affiliate/import', { method: 'POST', query: { mode: 'preview' }, form });
+  },
+  affiliateImportCommit: (file: File, idempotencyKey: string) => {
+    const form = new FormData();
+    form.append('file', file);
+    return request<AffiliateImportCommit>('/affiliate/import', {
+      method: 'POST',
+      query: { mode: 'commit' },
+      form,
+      headers: { 'Idempotency-Key': idempotencyKey },
+    });
+  },
+  affiliateSyncAccesstrade: (since: string, until: string) =>
+    request<AffiliateSyncStarted>('/affiliate/sync/accesstrade', { method: 'POST', body: { since, until } }),
 };

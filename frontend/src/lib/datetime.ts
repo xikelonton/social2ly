@@ -67,3 +67,44 @@ export function relativeToNow(iso: string | null | undefined, now: Date = new Da
   if (h < 48) return `còn ${h} giờ`;
   return `còn ${Math.floor(h / 24)} ngày`;
 }
+
+const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** Today's calendar date in Vietnam as "YYYY-MM-DD" (for `<input type="date">`). */
+export function vnToday(now: Date = new Date()): string {
+  const v = new Date(now.getTime() + VN_OFFSET_MS);
+  return `${v.getUTCFullYear()}-${pad(v.getUTCMonth() + 1)}-${pad(v.getUTCDate())}`;
+}
+
+/** Add whole days to a "YYYY-MM-DD" date (calendar arithmetic, no timezone involved). */
+export function addDays(date: string, days: number): string {
+  const m = DATE_RE.exec(date);
+  if (!m) throw new Error(`Ngày không hợp lệ: ${date}`);
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + days));
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+}
+
+/** Whole days from `a` to `b` ("YYYY-MM-DD"). */
+export function daysBetween(a: string, b: string): number {
+  const pa = DATE_RE.exec(a);
+  const pb = DATE_RE.exec(b);
+  if (!pa || !pb) throw new Error('Ngày không hợp lệ');
+  const ta = Date.UTC(Number(pa[1]), Number(pa[2]) - 1, Number(pa[3]));
+  const tb = Date.UTC(Number(pb[1]), Number(pb[2]) - 1, Number(pb[3]));
+  return Math.round((tb - ta) / 86_400_000);
+}
+
+/**
+ * Inclusive VN date range → half-open ISO range with +07:00, e.g. ("2026-11-01", "2026-11-30") →
+ * {start: "2026-11-01T00:00:00+07:00", end: "2026-12-01T00:00:00+07:00"}.
+ */
+export function vnDateRangeToIso(from: string, to: string): { start: string; end: string } {
+  if (!DATE_RE.test(from) || !DATE_RE.test(to)) throw new Error('Ngày không hợp lệ');
+  return { start: `${from}T00:00:00${VN_OFFSET}`, end: `${addDays(to, 1)}T00:00:00${VN_OFFSET}` };
+}
+
+/** "YYYY-MM-DD" → "dd/MM/yyyy" (display only). */
+export function vnDateLabel(date: string): string {
+  const m = DATE_RE.exec(date);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : date;
+}

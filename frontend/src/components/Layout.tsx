@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from './AuthProvider';
+import { NotificationBell } from './NotificationBell';
 import { useSystemStatus } from './SystemStatus';
 import { ROLE_LABELS } from '../lib/labels';
 import { formatVN } from '../lib/datetime';
@@ -17,13 +18,15 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/websites', label: 'Websites' },
   { to: '/brands', label: 'Brands' },
   { to: '/vouchers', label: 'Vouchers' },
-  { to: '/groups', label: 'Groups/Channels', milestone: 'M3' },
-  { to: '/campaigns', label: 'Campaigns', milestone: 'M2' },
-  { to: '/calendar', label: 'Calendar', milestone: 'M2' },
-  { to: '/content', label: 'Content/Media', milestone: 'M2' },
-  { to: '/approval', label: 'Approval', milestone: 'M2' },
-  { to: '/publish-queue', label: 'Publish Queue', milestone: 'M3' },
-  { to: '/analytics', label: 'Analytics', milestone: 'M4' },
+  { to: '/destinations', label: 'Groups/Channels' },
+  { to: '/campaigns', label: 'Campaigns' },
+  { to: '/calendar', label: 'Calendar' },
+  { to: '/posts', label: 'Content/Media' },
+  { to: '/approval', label: 'Approval' },
+  { to: '/assistant', label: 'Publish Queue' },
+  { to: '/analytics', label: 'Analytics' },
+  { to: '/affiliate', label: 'Affiliate' },
+  { to: '/notifications', label: 'Notifications' },
   { to: '/settings', label: 'Settings' },
   { to: '/audit', label: 'Audit' },
   { to: '/users', label: 'Users' },
@@ -93,6 +96,7 @@ export function Layout() {
             <span aria-hidden="true">☰</span>
           </button>
           <div className="topbar-spacer" />
+          {user && <NotificationBell />}
           {user && (
             <div className="user-box">
               <span className="user-email" title={user.full_name || user.email}>

@@ -32,3 +32,35 @@ export function downloadText(filename: string, text: string, mime = 'text/csv;ch
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+/** Header of the affiliate orders CSV (backend/app/services/affiliate.py CSV_COLUMNS). Keep in sync. */
+export const AFFILIATE_CSV_COLUMNS = [
+  'provider',
+  'external_order_id',
+  'status',
+  'commission',
+  'currency',
+  'occurred_at',
+  'subid',
+  'order_value',
+  'merchant',
+  'updated_at',
+] as const;
+
+export const AFFILIATE_CSV_REQUIRED = ['provider', 'external_order_id', 'status', 'commission', 'occurred_at'] as const;
+
+export function affiliateCsvTemplate(): string {
+  return `﻿${AFFILIATE_CSV_COLUMNS.join(',')}\r\n`;
+}
+
+/** Save a Blob (e.g. an authenticated CSV download) under `filename`. */
+export function downloadBlob(filename: string, blob: Blob): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

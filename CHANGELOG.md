@@ -2,6 +2,41 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), phiên bản theo SemVer.
 
+## [1.0.0] - 2026-11-30 — Milestones 2–4 (cần PO nghiệm thu)
+
+### Added — M2 (nội dung & quy trình)
+- Migration 0002: destinations, templates, campaigns, media, posts, approvals, tracking_links, click_events; thêm `vouchers.affiliate_url` và `source_provider`.
+- Groups/Channels: nhập tay URL nhóm, Page hoặc Telegram. Kênh mới ở trạng thái `unverified` và bị khóa cho tới khi được xác minh kèm nội quy và bằng chứng. Thu hồi quyền sẽ hủy các bài đang chờ.
+- Campaign có phân bổ theo website và generate draft: mỗi ưu đãi (offer_key) chỉ có một bài trên mỗi nhóm, dù có ở nhiều domain. Chọn website theo trọng số; 2 site Highlands chỉ nhận brand Highlands. Lịch đề xuất theo slot giờ VN.
+- Content engine chỉ dùng template (miễn phí) cùng validator dữ kiện: bắt buộc disclosure, đúng link, đúng hạn dùng, không có con số ngoài dữ kiện, không có claim chính thức hay khan hiếm giả.
+- Banner Pillow 1080×1080 và 1080×1350, font DejaVu (hỗ trợ tiếng Việt), lưu trên volume media.
+- State machine bài đăng từ DRAFT đến MANUAL_REPORTED. Guard được chạy lại ở mọi bước. Sửa nội dung làm mất duyệt. Mặc định không được tự duyệt bài mình tạo. Voucher thay đổi thì bài liên quan quay về DRAFT.
+- Group Assistant thủ công (copy, tải banner, mở nhóm, nhập permalink đúng nhóm), phân biệt bằng chứng `self_reported` và `verified`. Calendar API.
+- Tracking: UTM theo từng bài; redirect `/r/{slug}` (tùy chọn) có kiểm tra lại allowlist và lọc bot.
+- Adapter AccessTrade `offers_informations`.
+- Frontend: Groups/Channels, Campaigns + wizard generate, Posts, Approval, Calendar, Publish Queue.
+
+### Added — M3 (xuất bản)
+- publish_attempts, notifications, token kênh được mã hóa và chỉ ghi qua API.
+- Provider Telegram Bot API và Facebook Page (Graph API), cùng provider mock. `PUBLISH_MODE` off|mock|live; mặc định off (fail closed), mock bị cấm ở production.
+- Publisher chạy qua outbox: claim một lần, chạy lại guard ngay trước khi gọi provider, không giữ transaction trong lúc gọi bên ngoài. Retry có giới hạn và tôn trọng Retry-After chỉ khi chắc chắn bài chưa đăng. Timeout hoặc 5xx → UNKNOWN và cần đối soát. 401/403 → tạm dừng kênh và gửi cảnh báo.
+- API retry, reconcile, pause/resume, kiểm tra token; thông báo về voucher và token sắp hết hạn, bài chờ đăng thủ công, lỗi đăng.
+
+### Added — M4 (affiliate & analytics)
+- affiliate_orders kèm lịch sử append-only: upsert idempotent, bỏ qua cập nhật đến muộn, approved→rejected = reversed.
+- Polling `order-list` AccessTrade, import CSV, webhook chung ký HMAC (chống replay).
+- Analytics: summary, chi tiết theo bài, website và kênh (click đã lọc bot, chỉ tính doanh thu từ đơn approved, EPC, ROI, CTR = N/A). Gợi ý phân bổ chỉ khi đủ mẫu. Export CSV chống formula injection. Tự xóa click cũ theo thời hạn lưu.
+- GitHub Actions CI: lint, test trên SQLite và MariaDB, frontend, audit (chỉ báo cáo), build image.
+- Tài liệu: MARKETING_PLAN (kế hoạch kênh và lịch đăng), API, OPERATIONS, SECURITY, DECISIONS (D14–D28).
+
+### Fixed
+- PATCH roles của user vi phạm unique constraint (do INSERT trước DELETE).
+- nginx container web chưa proxy `/r/` (link tracking rơi vào SPA).
+- Header CSP bị mất ở các location có `add_header` riêng.
+
+### Not implemented (đã ghi trong PROGRESS)
+- Video (M16), SEO/GSC (M17), GA4 Data API, provider OpenAI/Ollama, A/B biến thể nội dung.
+
 ## [0.2.0] - 2026-11-30 — Milestone 1
 Viết lại toàn bộ prototype v0.1.0 theo kiến trúc trong spec §3. Chưa có chức năng đăng bài nào.
 

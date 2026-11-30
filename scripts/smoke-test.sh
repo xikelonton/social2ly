@@ -2,6 +2,10 @@
 # Post-deploy smoke test. Read-only: never creates data and never publishes anything.
 #   ./scripts/smoke-test.sh [base_url]     (default http://127.0.0.1:${HUB_HTTP_PORT:-8080})
 set -euo pipefail
+cd "$(dirname "$0")/.."
+if [ -z "${HUB_HTTP_PORT:-}" ] && [ -f .env ]; then
+  HUB_HTTP_PORT="$(grep -E '^HUB_HTTP_PORT=' .env | head -1 | cut -d= -f2 | cut -d' ' -f1)"
+fi
 BASE="${1:-http://127.0.0.1:${HUB_HTTP_PORT:-8080}}"
 fail=0
 check() {  # name, expected_status, url

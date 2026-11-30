@@ -1,0 +1,91 @@
+/** Test fixtures for M2 models (shapes mirror backend/app/api/schemas_m2.py). */
+import type { Campaign, Destination, Post } from '../types/api';
+
+export function makeDestination(over: Partial<Destination> = {}): Destination {
+  return {
+    id: 3,
+    channel: 'facebook_group',
+    external_id: '123456',
+    name: 'Hội săn deal HCM',
+    url: 'https://www.facebook.com/groups/123456',
+    enabled: true,
+    timezone: 'Asia/Ho_Chi_Minh',
+    permission_status: 'allowed',
+    allows_affiliate: true,
+    rules_text: 'Được đăng khuyến mại vào thứ 2, 4, 6.',
+    evidence_ref: 'https://www.facebook.com/groups/123456/rules',
+    checked_at: '2026-11-20T03:00:00Z',
+    checked_by: 1,
+    revoked_reason: null,
+    max_posts_per_window: 1,
+    window_minutes: 1440,
+    dedup_window_days: 7,
+    use_redirect: false,
+    allowed_brand_slugs: [],
+    secret_ref: null,
+    paused_reason: null,
+    has_credential: false,
+    credential_set_at: null,
+    credential_expires_at: null,
+    notes: '',
+    version: 2,
+    created_at: '2026-11-01T00:00:00Z',
+    ...over,
+  };
+}
+
+export function makeCampaign(over: Partial<Campaign> = {}): Campaign {
+  return {
+    id: 5,
+    name: 'Highlands tháng 12',
+    slug: 'highlands-12',
+    brand_id: 1,
+    start_at: '2026-11-30T17:00:00Z',
+    end_at: '2026-12-31T16:59:00Z',
+    status: 'active',
+    allocation_json: { '1': 60 },
+    audience: 'Dân văn phòng',
+    cost_budget: '500000.00',
+    currency: 'VND',
+    owner_id: 1,
+    notes: '',
+    version: 1,
+    ...over,
+  };
+}
+
+export function makePost(over: Partial<Post> = {}): Post {
+  return {
+    id: 11,
+    campaign_id: 5,
+    voucher_id: 7,
+    voucher_revision: 2,
+    offer_key: 'k',
+    destination_id: 3,
+    website_id: 1,
+    template_id: null,
+    content_type: 'offer',
+    scheduled_at: '2026-12-01T02:00:00Z',
+    headline: 'Giảm 30k Highlands',
+    body: 'Giảm 30k cho đơn từ 99k.\nHSD 31/12.\nLink: https://example.vn/r/abc\n#affiliate',
+    link_url: 'https://example.vn/r/abc',
+    media_id: null,
+    content_hash: 'abcdef1234567890',
+    status: 'IN_REVIEW',
+    approval_id: null,
+    external_post_id: null,
+    permalink: null,
+    manual_outcome: null,
+    evidence_level: null,
+    reported_by: null,
+    reported_at: null,
+    published_at: null,
+    last_error: null,
+    created_by: 2,
+    version: 4,
+    created_at: '2026-11-29T00:00:00Z',
+    updated_at: '2026-11-29T00:00:00Z',
+    guard: [],
+    ...over,
+  };
+}

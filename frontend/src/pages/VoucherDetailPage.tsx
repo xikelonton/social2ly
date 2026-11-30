@@ -321,6 +321,10 @@ export function VoucherDetailPage() {
               <dd className="break">
                 <ExtLink href={v.landing_url} />
               </dd>
+              <dt>URL affiliate</dt>
+              <dd className="break">
+                <ExtLink href={v.affiliate_url} />
+              </dd>
               <dt>Bắt đầu</dt>
               <dd>{formatVN(v.starts_at)}</dd>
               <dt>Hết hạn</dt>
@@ -354,6 +358,8 @@ export function VoucherDetailPage() {
               )}
               <dt>Nguồn gốc</dt>
               <dd>{v.origin}</dd>
+              <dt>Nhà cung cấp nguồn</dt>
+              <dd>{v.source_provider ?? '—'}</dd>
               <dt>Revision</dt>
               <dd>{v.current_revision}</dd>
               <dt>Version</dt>

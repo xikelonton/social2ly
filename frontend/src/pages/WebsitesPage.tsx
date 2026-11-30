@@ -12,7 +12,7 @@ import { hasRole } from '../lib/roles';
 import { useAsync } from '../lib/useAsync';
 import { ADAPTER_TYPES, type AdapterType, type Website, type WebsiteCreate, type WebsitePatch } from '../types/api';
 
-const SYNC_ADAPTERS = new Set(['json_api', 'mock']);
+const SYNC_ADAPTERS = new Set(['json_api', 'accesstrade', 'mock']);
 
 interface FormState {
   domain: string;
@@ -272,7 +272,7 @@ export function WebsitesPage() {
                           type="button"
                           className="btn btn-small"
                           disabled={!syncable}
-                          title={syncable ? 'Đồng bộ voucher từ nguồn' : 'Chỉ đồng bộ được website đang bật, không phải alias, adapter json_api/mock'}
+                          title={syncable ? 'Đồng bộ voucher từ nguồn' : 'Chỉ đồng bộ được website đang bật, không phải alias, adapter json_api/accesstrade/mock'}
                           onClick={() => setSyncing(w)}
                         >
                           Đồng bộ

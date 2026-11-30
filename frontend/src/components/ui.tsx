@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { ApiError } from '../api/client';
-import { eligibilityLabel, label, VOUCHER_STATUS_LABELS, FIELD_LABELS } from '../lib/labels';
+import { eligibilityLabel, label, reasonLabel, VOUCHER_STATUS_LABELS, FIELD_LABELS } from '../lib/labels';
 
 /* ---------- loading / empty / error ---------- */
 
@@ -41,21 +41,56 @@ function detailLines(details: unknown): string[] {
   return [String(details)];
 }
 
+/** 409 guard_failed details: [{code, message}] → Vietnamese labels (local mirror first, server message second). */
+function guardLines(details: unknown): string[] {
+  if (!Array.isArray(details)) return detailLines(details);
+  return details.map((d) => {
+    if (typeof d === 'string') return reasonLabel(d);
+    if (typeof d === 'object' && d !== null) {
+      const r = d as Record<string, unknown>;
+      const code = typeof r.code === 'string' ? r.code : '';
+      const known = code ? reasonLabel(code) : '';
+      if (known && known !== code) return known;
+      if (typeof r.message === 'string') return r.message;
+      return code || JSON.stringify(r);
+    }
+    return String(d);
+  });
+}
+
 export function ErrorBox({ error, onRetry, title }: { error: unknown; onRetry?: () => void; title?: string }) {
   if (!error) return null;
   const apiErr = error instanceof ApiError ? error : null;
   const message = apiErr ? apiErr.message : error instanceof Error ? error.message : String(error);
-  const lines = apiErr ? detailLines(apiErr.details) : [];
+  const guardFailed = apiErr?.code === 'guard_failed';
+  const contentInvalid = apiErr?.code === 'content_invalid';
+  const lines = apiErr ? (guardFailed ? guardLines(apiErr.details) : detailLines(apiErr.details)) : [];
   const conflict = apiErr?.code === 'version_conflict';
   const forbidden = apiErr?.status === 403;
+  const unsafeRetry = apiErr?.code === 'unsafe_retry';
+  const providerUnavailable = apiErr?.code === 'provider_unavailable';
   return (
     <div className="alert alert-error" role="alert">
       {title && <strong className="alert-title">{title}</strong>}
       <div>{message}</div>
       {conflict && <div className="hint">Dữ liệu đã được người khác thay đổi. Hãy tải lại để lấy phiên bản mới nhất rồi sửa lại.</div>}
       {forbidden && <div className="hint">Tài khoản của bạn không có quyền cho thao tác này.</div>}
+      {unsafeRetry && (
+        <div className="hint">
+          Lần đăng trước có thể đã lên kênh hoặc bị lỗi nội dung, nên hệ thống không cho thử lại. Kiểm tra trên kênh; nếu cần,
+          sửa nội dung hoặc tạo bài mới.
+        </div>
+      )}
+      {providerUnavailable && (
+        <div className="hint">
+          Máy chủ đang tắt kết nối tới nhà cung cấp (PUBLISH_MODE=off) — không gọi được Facebook/Telegram. Liên hệ quản trị
+          hệ thống để bật chế độ mock/live.
+        </div>
+      )}
+      {guardFailed && lines.length > 0 && <div className="hint">Lý do bị chặn:</div>}
+      {contentInvalid && <div className="hint">Nội dung không qua kiểm tra, hãy sửa các lỗi sau:</div>}
       {lines.length > 0 && (
-        <ul className="error-details">
+        <ul className={guardFailed ? 'error-details guard-reasons' : 'error-details'} aria-label={guardFailed ? 'Lý do bị chặn' : undefined}>
           {lines.map((l, i) => (
             <li key={i}>{l}</li>
           ))}
@@ -157,11 +192,14 @@ export function Modal({
   onClose,
   children,
   wide = false,
+  drawer = false,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   wide?: boolean;
+  /** Render as a side panel docked to the right edge. */
+  drawer?: boolean;
 }) {
   const titleId = useId();
   const ref = useRef<HTMLDivElement>(null);
@@ -201,9 +239,9 @@ export function Modal({
   }, []);
 
   return (
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className={drawer ? 'modal-backdrop modal-backdrop-drawer' : 'modal-backdrop'} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
-        className={wide ? 'modal modal-wide' : 'modal'}
+        className={drawer ? 'modal modal-drawer' : wide ? 'modal modal-wide' : 'modal'}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

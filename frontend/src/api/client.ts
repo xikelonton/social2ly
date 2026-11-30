@@ -157,7 +157,8 @@ export function refreshAccessToken(): Promise<boolean> {
   return refreshInFlight;
 }
 
-export async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+/** Perform a request with bearer auth and one refresh+retry on 401; returns the raw OK response. */
+async function send(path: string, opts: RequestOptions): Promise<Response> {
   const withAuth = opts.auth !== false;
   let res = await doFetch(path, opts, withAuth);
   if (res.status === 401 && withAuth) {
@@ -173,9 +174,20 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
     }
   }
   if (!res.ok) throw await parseError(res);
+  return res;
+}
+
+export async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+  const res = await send(path, opts);
   if (res.status === 204) return undefined as T;
   const text = await res.text();
   return (text ? JSON.parse(text) : undefined) as T;
+}
+
+/** Authenticated binary download (e.g. banner images), returned as a Blob. */
+export async function requestBlob(path: string, opts: RequestOptions = {}): Promise<Blob> {
+  const res = await send(path, { ...opts, headers: { Accept: '*/*', ...(opts.headers ?? {}) } });
+  return res.blob();
 }
 
 export async function login(email: string, password: string): Promise<void> {
