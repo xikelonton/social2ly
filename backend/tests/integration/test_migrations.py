@@ -1,9 +1,9 @@
 """Migrations: up/down/up on a fresh DB, and models ↔ migrations have no drift."""
+from sqlalchemy import create_engine, inspect
+
 from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
-from sqlalchemy import create_engine, inspect
-
 from app.core.config import get_settings
 from app.models import Base
 from tests.conftest import alembic_cfg

@@ -89,6 +89,9 @@ class DestinationOut(ORM):
     allowed_brand_slugs: list[str]
     secret_ref: str | None
     paused_reason: str | None
+    credential_set_at: datetime | None = None
+    credential_expires_at: datetime | None = None
+    has_credential: bool = False
     notes: str
     version: int
     created_at: datetime
@@ -264,3 +267,44 @@ class ApprovalOut(ORM):
     reviewer_id: int | None
     reason: str | None
     decided_at: datetime
+
+
+# ---------- M3 ----------
+
+class CredentialIn(BaseModel):
+    version: int
+    token: str = Field(min_length=10, max_length=4000, repr=False)
+    expires_at: AwareDatetime | None = None
+
+
+class ReconcileIn(BaseModel):
+    version: int
+    outcome: Literal["published", "not_published"]
+    external_id: str | None = Field(default=None, max_length=255)
+    permalink: str | None = Field(default=None, max_length=1000)
+    note: str = Field(min_length=3, max_length=1000)
+
+
+class AttemptOut(ORM):
+    attempt_no: int
+    provider: str
+    outcome: str
+    provider_code: str | None
+    sanitized_error: str | None
+    external_id: str | None
+    retry_after_seconds: int | None
+    started_at: datetime
+    ended_at: datetime | None
+
+
+class NotificationOut(ORM):
+    id: int
+    kind: str
+    severity: str
+    title: str
+    body: str
+    object_type: str | None
+    object_id: str | None
+    created_at: datetime
+    acknowledged_at: datetime | None
+    acknowledged_by: int | None

@@ -174,3 +174,49 @@ def _get_following(url, origin_host, allowed_hosts, headers, timeout, max_redire
     finally:
         if own:
             client.close()
+
+
+@dataclass
+class SendResult:
+    status: int
+    headers: dict[str, str]
+    body: bytes
+
+    def json(self):
+        import json
+
+        try:
+            return json.loads(self.body.decode("utf-8"))
+        except ValueError:
+            return None
+
+
+class SendError(Exception):
+    """phase='connect' ⇒ request never reached the server (safe to retry);
+    phase='unknown' ⇒ it may have been processed (timeout after send, broken connection) — never blind-retry."""
+
+    def __init__(self, message: str, phase: str):
+        super().__init__(message)
+        self.phase = phase
+
+
+def send_once(method: str, url: str, allowed_hosts: set[str], *, json=None, data=None, files=None,
+              headers: dict[str, str] | None = None, timeout: float = 15.0, max_bytes: int = 2_000_000,
+              client: httpx.Client | None = None) -> SendResult:
+    """Single outbound call for providers: egress-checked, no redirects, no retries (caller decides)."""
+    check_url(url, allowed_hosts)
+    own = client is None
+    client = client or httpx.Client(timeout=timeout, follow_redirects=False, trust_env=False)
+    try:
+        resp = client.request(method, url, json=json, data=data, files=files, headers=headers or {})
+        body = resp.content[:max_bytes]
+        return SendResult(resp.status_code, dict(resp.headers), body)
+    except (httpx.ConnectError, httpx.ConnectTimeout) as e:
+        raise SendError("Không kết nối được tới provider", "connect") from e
+    except httpx.TimeoutException as e:
+        raise SendError("Timeout sau khi gửi yêu cầu — không rõ kết quả", "unknown") from e
+    except httpx.TransportError as e:
+        raise SendError("Lỗi kết nối giữa chừng — không rõ kết quả", "unknown") from e
+    finally:
+        if own:
+            client.close()

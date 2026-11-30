@@ -46,8 +46,16 @@ class Destination(IdMixin, TimestampMixin, VersionMixin, Base):
     use_redirect: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     allowed_brand_slugs: Mapped[list] = mapped_column(JSON, nullable=False, default=list)  # empty = all
     secret_ref: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # Provider token encrypted with ENCRYPTION_KEY (Fernet). Write-only via API, never returned or logged.
+    encrypted_credential: Mapped[str | None] = mapped_column(Text, nullable=True)
+    credential_set_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    credential_expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     paused_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
     notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+
+    @property
+    def has_credential(self) -> bool:
+        return bool(self.encrypted_credential or self.secret_ref)
 
     @property
     def is_manual(self) -> bool:
@@ -175,3 +183,37 @@ class ClickEvent(Base):
     event_key: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
     bot_flag: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     coarse_device: Mapped[str] = mapped_column(String(16), nullable=False, default="unknown")
+
+
+class PublishAttempt(Base):
+    __tablename__ = "publish_attempts"
+    __table_args__ = (UniqueConstraint("post_id", "attempt_no", name="uq_publish_attempt"),)
+
+    id: Mapped[int] = mapped_column(BigId, primary_key=True, autoincrement=True)
+    post_id: Mapped[int] = mapped_column(ForeignKey("posts.id", ondelete="CASCADE"), nullable=False)
+    attempt_no: Mapped[int] = mapped_column(Integer, nullable=False)
+    provider: Mapped[str] = mapped_column(String(32), nullable=False)
+    outcome: Mapped[str] = mapped_column(String(20), nullable=False, default="started")
+    provider_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    sanitized_error: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    external_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    retry_after_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    started_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
+    ended_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+
+class Notification(Base):
+    __tablename__ = "notifications"
+    __table_args__ = (UniqueConstraint("dedup_key", name="uq_notifications_dedup"), Index("ix_notifications_ack", "acknowledged_at"))
+
+    id: Mapped[int] = mapped_column(BigId, primary_key=True, autoincrement=True)
+    kind: Mapped[str] = mapped_column(String(48), nullable=False)
+    severity: Mapped[str] = mapped_column(String(16), nullable=False, default="info")  # info|warning|critical
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    object_type: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    object_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    dedup_key: Mapped[str] = mapped_column(String(160), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
+    acknowledged_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    acknowledged_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)

@@ -11,11 +11,11 @@ Prototype v0.1.0 đã giải nén ở `legacy/v0.1.0/` (chỉ tham khảo; FastA
 Windows 11, Python 3.11 (có 3.14), Node 24, npm 11, Docker 29 + Compose v5 (cần bật Docker Desktop). Git đã init (branch main), CHƯA commit. Git Bash: dùng `MSYS_NO_PATHCONV=1` khi truyền đường dẫn /configs vào container. Compose build (bake) lỗi trên Windows → build bằng `docker build -t 2ly-hub-api:latest --target runtime ./backend` (test: `-t hub-test-tests --target test`), rồi `docker compose up -d --no-build`. Target deploy: Ubuntu, Docker Compose.
 
 ## Trạng thái hiện tại (cập nhật 2026-11-30)
-User yêu cầu làm liên tục M2→M3→M4, tự duyệt theo đề xuất (docs/DECISIONS.md P1-P3, D14-D21), review sau. Commit+push origin main sau mỗi milestone.
-- M1: xong, push 820fd05.
-- M2 backend: XONG (migration 0002; destinations/templates/campaigns/generate/posts workflow/approval/schedule/manual assistant/media banner/tracking /r/slug/calendar; AccessTrade adapter). 123 test pass SQLite + MariaDB. docs/MARKETING_PLAN.md (kế hoạch kênh/lịch đăng, ứng viên nhóm CHƯA XÁC MINH).
-- M2 frontend: subagent đang làm (pages Groups/Channels, Campaigns+generate, Content/Posts, Approval, Calendar, Publish Queue/Group Assistant).
-- TIẾP: M3 (publish_attempts, provider interface Fanpage/Telegram fail-closed + mock, publisher worker qua outbox, 429/Retry-After, UNKNOWN, 401/403 pause destination, retry an toàn, mã hóa token ENCRYPTION_KEY, notifications cơ bản) → M4 (affiliate import AccessTrade transactions + CSV + webhook HMAC, analytics summary/posts/websites/destinations, export CSV chống formula injection, GA4 optional, CI GitHub Actions, backup test) → docs/PROGRESS + CHANGELOG + push.
+User yêu cầu làm liên tục M2→M3→M4, tự duyệt theo đề xuất (docs/DECISIONS.md P1-P3, D14-D28), review sau. Commit+push origin main sau mỗi milestone.
+- M1 push 820fd05; M2 backend push 1c8eb96.
+- M2 frontend: XONG (65 test). M3+M4 backend: XONG (migrations 0003/0004; publisher+providers Telegram/Facebook/mock, notifications, credential mã hóa; affiliate orders + AccessTrade order-list + CSV + webhook HMAC; analytics/export/recommendations; CI .github/workflows/ci.yml). 149 test pass SQLite. Docs API/OPERATIONS/SECURITY/DECISIONS đã cập nhật M2-M4.
+- ĐANG CHẠY/CHƯA: subagent frontend M3/M4 (post attempts/retry/reconcile, credential, notifications, analytics, affiliate); MariaDB run cho 149 test; chưa commit M2-frontend/M3/M4.
+- CÒN LẠI: build images + full stack E2E + backup/restore test trên stack local; PROGRESS.md, CHANGELOG 1.0.0, README; export openapi; commit+push.
 - Test: `cd backend && .venv/Scripts/python -m pytest -p no:logging`; MariaDB: `docker build -q --target test -t hub-test-tests ./backend && docker compose -f compose.test.yaml run --rm tests python -m pytest -p no:logging -p no:cacheprovider`.
 
 ## Quy tắc bắt buộc (tóm tắt)

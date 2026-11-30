@@ -41,7 +41,19 @@ class Settings(BaseSettings):
     banner_font_path: str = ""
     public_base_url: str = ""  # base for /r/{slug} redirect links; defaults to app_base_url
     allow_self_approval: bool = False
-    publish_enabled: bool = False  # master switch for automatic providers (M3); default OFF
+    # off: no automatic publishing (Page/Telegram posts go to the manual queue) | mock: fake provider (never in
+    # production) | live: official APIs, only for destinations with valid credentials. Default OFF (fail closed).
+    publish_mode: str = "off"
+    publish_max_attempts: int = 3
+    meta_graph_version: str = "v21.0"  # verify against current Graph API before enabling live mode
+    manual_grace_minutes: int = 180
+
+    affiliate_webhook_secret: str = Field(default="", repr=False)
+    affiliate_webhook_tolerance_seconds: int = 300
+    accesstrade_orders_secret_ref: str = "ACCESSTRADE_API_KEY"
+    click_retention_days: int = 180
+    analytics_min_clicks: int = 300   # minimum sample before suggesting allocation changes (spec §11, M15)
+    analytics_min_orders: int = 10
     accesstrade_api_base: str = "https://api.accesstrade.vn/v1"
 
     @field_validator("app_env")
@@ -61,10 +73,20 @@ class Settings(BaseSettings):
                 raise ValueError("SQLite is not allowed in staging/production; use MariaDB")
             if not self.cookie_secure:
                 raise ValueError("COOKIE_SECURE must be true in staging/production")
+            if self.app_env == "production" and self.publish_mode == "mock":
+                raise ValueError("PUBLISH_MODE=mock is not allowed in production")
         elif not self.session_secret:
             # Non-production convenience only; never used in staging/production (guard above).
             self.session_secret = "insecure-dev-secret-change-me-0123456789"
         return self
+
+    @field_validator("publish_mode")
+    @classmethod
+    def _pm(cls, v: str) -> str:
+        v = v.strip().lower()
+        if v not in ("off", "mock", "live"):
+            raise ValueError("PUBLISH_MODE must be off|mock|live")
+        return v
 
     @property
     def is_production(self) -> bool:

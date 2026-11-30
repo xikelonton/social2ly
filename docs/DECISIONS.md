@@ -53,5 +53,14 @@
 - D20 AI provider: interface + template provider mặc định (miễn phí). OpenAI/Ollama để sau (tùy chọn); validator facts áp dụng cho mọi provider.
 - D21 Banner: Pillow, font DejaVu Sans (hỗ trợ tiếng Việt), không dùng logo trừ khi brand.assets_json có ảnh kèm `rights_source`.
 
+## Decisions M3–M4
+- D22 Thời gian trong API AccessTrade không có múi giờ (order-list, transactions, offers) → hiểu là Asia/Ho_Chi_Minh. Cần xác nhận với key thật.
+- D23 `PUBLISH_MODE=off|mock|live`, mặc định off. Khi off, bài Page/Telegram đến hạn chuyển sang Publish Queue (đăng thủ công). `mock` bị cấm ở production. `live` chỉ dùng cho destination có token hợp lệ; token thiếu → auth_error, tạm dừng kênh (fail closed).
+- D24 Phân loại kết quả provider: chỉ retry (tối đa `PUBLISH_MAX_ATTEMPTS`, backoff, tôn trọng Retry-After) khi CHẮC CHẮN chưa đăng (429, lỗi kết nối trước khi gửi). Timeout sau khi gửi hoặc 5xx → UNKNOWN, không tự retry, cần người đối soát. 401/403 (Graph 190/10/200) → tạm dừng kênh + cảnh báo critical.
+- D25 Token Page/Telegram: mã hóa Fernet (khóa dẫn xuất từ ENCRYPTION_KEY) hoặc `secret_ref`. API chỉ cho ghi, không bao giờ trả về; audit chỉ ghi sự kiện, không ghi token. Bot token nằm trong URL Telegram nên mọi lỗi đều được làm sạch.
+- D26 Đơn affiliate: upsert idempotent theo (provider, external_order_id) và event_key. Bỏ qua cập nhật cũ hơn (đến không theo thứ tự). Đơn đã approved bị rejected → `reversed`. Doanh thu chỉ tính đơn approved. AccessTrade không có webhook theo tài liệu → polling `order-list`. Có webhook chung ký HMAC-SHA256(`timestamp.body`), dung sai 300s, chống replay theo event_id.
+- D27 Analytics chỉ dùng dữ liệu thật. Click chỉ được đếm khi đi qua `/r/{slug}`, đã lọc bot. Click từ link trực tiếp + UTM phải đo bằng GA4 trên website (chưa tích hợp GA4 Data API). CTR = N/A vì không có nguồn impression. Gợi ý phân bổ (M15) chỉ đưa ra khi website đủ mẫu (≥300 click và ≥10 đơn) và cần người áp dụng.
+- D28 Phạm vi P1/P2 cắt theo spec §16 (giảm P1/P2 trước guardrails): A/B (M14) thực hiện qua phân bổ website + so sánh EPC; chưa có biến thể nội dung. Video (M16), SEO/GSC (M17), GA4 Data API, OpenAI/Ollama provider: chưa làm.
+
 ## Blockers (cần PO) — xem spec §18
 voucherhighlands.com.vn alias hay site riêng; API nguồn voucher từng site; danh sách Page/nhóm/channel + quyền Meta; affiliate network/SubID/webhook; VPS/DNS/SSL/backup.

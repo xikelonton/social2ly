@@ -59,3 +59,57 @@ Mã lý do trong `eligibility`: `global_pause`, `website_disabled`, `website_is_
 ## CSV import
 Header (UTF-8, có thể kèm BOM): `website_domain,brand_slug,external_id,title,description,conditions,source_url,landing_url,starts_at,expires_at,commission_amount,currency`.
 Bắt buộc: `website_domain`, `brand_slug`, `title`. Tối đa 2.000 dòng / 2MB. Dòng trùng `external_id` với voucher đã có sẽ được tính là cập nhật (`update`).
+
+---
+
+# API M2–M4
+
+Danh sách đầy đủ trong [openapi.json](openapi.json). Mã lỗi `guard_failed` (409) trả `details=[{code,message}]` (xem `REASON_LABELS` trong `backend/app/services/posts.py`).
+
+## M2 — Nội dung & quy trình
+| Method | Path | Quyền | Ghi chú |
+|---|---|---|---|
+| GET/POST | `/destinations` | đọc: mọi role; ghi: operator, editor | Kênh `facebook_group`, `facebook_page`, `telegram_channel`. Khi tạo mới luôn ở trạng thái `unverified` và bị khóa đăng |
+| GET/PATCH | `/destinations/{id}` | operator, editor | Sửa nội quy/URL của kênh đã `allowed` sẽ đưa kênh về `unverified`. Tắt kênh sẽ hủy các bài đang chờ |
+| POST | `/destinations/{id}/verify` `{version, allows_affiliate, evidence_ref, rules_text?}` | operator, editor | Bắt buộc có nội quy và bằng chứng |
+| POST | `/destinations/{id}/revoke` `{version, reason}` | operator, editor | Hủy các bài đang chờ; trả về `cancelled_posts` |
+| GET/POST, PATCH | `/templates`, `/templates/{id}` | editor | Placeholder hợp lệ: `{brand} {title} {conditions} {description} {expires_vn} {starts_vn} {link} {disclosure} {domain}`. Bắt buộc có `{link}`, `{disclosure}`, `{expires_vn}` |
+| GET/POST, GET/PATCH | `/campaigns`, `/campaigns/{id}` | editor | `allocation_json` có dạng `{website_id: weight}`. Hủy campaign sẽ hủy các bài đang chờ. Hỗ trợ Idempotency-Key |
+| POST | `/campaigns/{id}/generate` | editor | Tạo draft cho mỗi cặp (offer_key × destination); một ưu đãi chỉ có một bài trên mỗi nhóm dù xuất hiện ở nhiều domain. Kèm banner và lịch đề xuất. Trả về `created_post_ids` và `skipped` (kèm lý do) |
+| GET | `/posts`, `/posts/{id}`, `/posts/{id}/approvals` | mọi role | Trường `guard` liệt kê các lý do đang chặn bài |
+| PATCH | `/posts/{id}` `{version, body?, headline?, media_id?}` | editor | Nội dung phải qua validator. Mọi thay đổi đều làm mất duyệt và đưa bài về DRAFT |
+| POST | `/posts/{id}/regenerate`, `/banner` | editor | |
+| POST | `/posts/{id}/submit` | editor | DRAFT → IN_REVIEW |
+| POST | `/posts/{id}/approve`, `/reject`, `/revoke-approval` | reviewer | Không được tự duyệt bài của mình (trừ khi bật `ALLOW_SELF_APPROVAL`) |
+| POST | `/posts/{id}/schedule` `{version, scheduled_at?}` | editor | Kiểm tra lại guard: duyệt, content_hash, hạn voucher, trùng lặp, giới hạn nhóm, thời gian chiến dịch, global stop |
+| POST | `/posts/{id}/cancel` `{version, reason}` | editor, reviewer | Không áp dụng cho bài đã đăng (phải gỡ thủ công trên nền tảng) |
+| POST | `/posts/{id}/manual-confirm` `{version, outcome, permalink?, note?}` | operator | outcome: `posted`, `pending_admin`, `failed`. Permalink phải thuộc đúng kênh. Kết quả được ghi là `self_reported` |
+| POST | `/posts/{id}/verify-evidence` | reviewer | Người khác với người báo cáo; chuyển thành `verified` |
+| GET | `/media/{id}`, `/media/{id}/file` | mọi role | Banner PNG 1080×1080 hoặc 1080×1350 |
+| GET | `/calendar?start&end` | mọi role | Tối đa 62 ngày |
+| GET | `/assistant/queue` | operator, reviewer | Danh sách MANUAL_READY, guard được kiểm tra lại tại thời điểm gọi |
+| POST | `/assistant/process-due` | admin | Chạy ngay việc của beat (dùng khi vận hành, test) |
+| GET | `/r/{slug}` | public | Chuyển hướng 302 tới đích đã kiểm tra lại theo allowlist; ghi click (cờ bot, loại thiết bị) |
+
+## M3 — Xuất bản
+| Method | Path | Quyền | Ghi chú |
+|---|---|---|---|
+| GET | `/posts/{id}/attempts` | mọi role | Lịch sử publish_attempts |
+| POST | `/posts/{id}/retry` | editor, reviewer | Chỉ áp dụng cho bài FAILED do lỗi an toàn để thử lại (409 `unsafe_retry` nếu không) |
+| POST | `/posts/{id}/reconcile` `{version, outcome: published\|not_published, external_id?, permalink?, note}` | reviewer, operator | Đối soát bài UNKNOWN |
+| PUT/DELETE | `/destinations/{id}/credential` | admin | Token chỉ ghi, được mã hóa; không bao giờ trả về |
+| POST | `/destinations/{id}/check-credentials` | admin | Gọi provider để kiểm tra, chỉ đọc |
+| POST | `/destinations/{id}/pause`, `/resume` | operator, editor | |
+| GET | `/notifications?unacked=`, POST `/notifications/{id}/ack` | mọi role | |
+
+## M4 — Affiliate & analytics
+| Method | Path | Quyền | Ghi chú |
+|---|---|---|---|
+| GET | `/analytics/summary?start&end&website_id&channel&campaign_id` | analyst | Các chỉ số: click, đơn theo trạng thái, hoa hồng approved/pending, conversion, EPC, ROI (khi có campaign cost), CTR=null |
+| GET | `/analytics/{posts\|websites\|destinations}` | analyst | Phân tích chi tiết theo nhóm |
+| GET | `/analytics-recommendations` | analyst | Trả `insufficient_data` khi chưa đủ mẫu |
+| GET | `/analytics-export?kind=posts\|websites\|destinations\|orders` | analyst | CSV UTF-8 có BOM, chống formula injection |
+| GET | `/affiliate/orders`, `/affiliate/orders/{id}/events` | analyst, editor | |
+| POST | `/affiliate/import?mode=preview\|commit` | analyst | Cột CSV: `provider,external_order_id,status,commission,currency,occurred_at,subid,order_value,merchant,updated_at` |
+| POST | `/affiliate/sync/accesstrade` `{since, until}` | analyst | Trả 202 kèm job; khoảng tối đa 31 ngày |
+| POST | `/webhooks/affiliate/{provider}` | Chữ ký HMAC | Header `X-Timestamp` (epoch giây), `X-Signature: sha256=<hex HMAC(secret, ts + "." + body)>`. Body: `{event_id, order_id, status, commission, occurred_at, currency?, subid?, order_value?, updated_at?}` |

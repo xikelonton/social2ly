@@ -38,7 +38,6 @@ DEDUP_BLOCKING = ("DRAFT", "IN_REVIEW", "APPROVED", "SCHEDULED", "PUBLISHING", "
 RATE_COUNTED = ("SCHEDULED", "PUBLISHING", "PUBLISHED", "MANUAL_READY", "MANUAL_REPORTED", "UNKNOWN")
 INVALIDATE_ON_CHANGE = ("IN_REVIEW", "APPROVED", "SCHEDULED", "MANUAL_READY")
 PENDING = ("DRAFT", "IN_REVIEW", "APPROVED", "SCHEDULED", "MANUAL_READY")
-MANUAL_GRACE = timedelta(hours=3)
 REASON_LABELS = {
     "global_pause": "Hệ thống đang dừng khẩn cấp",
     "campaign_inactive": "Chiến dịch chưa active",
@@ -376,6 +375,26 @@ def cancel(db: Session, post: Post, actor_id: int | None, reason: str) -> Post:
 
 
 _PERMALINK = re.compile(r"^/groups/([^/]+)/(?:posts|permalink)/[^/]+/?$")
+_PAGE_PERMALINK = re.compile(r"^/([^/]+)/(?:posts|videos|photos)/[^/]+/?$")
+_TG_PERMALINK = re.compile(r"^/([A-Za-z0-9_]+)/(\d+)/?$")
+FB_HOSTS = ("www.facebook.com", "facebook.com", "m.facebook.com")
+
+
+def valid_permalink(dest: Destination, url: str) -> bool:
+    p = urlsplit(url)
+    if p.scheme != "https":
+        return False
+    host = p.hostname or ""
+    if dest.channel == "facebook_group":
+        m = _PERMALINK.match(p.path or "")
+        return host in FB_HOSTS and bool(m) and m.group(1) == dest.external_id
+    if dest.channel == "facebook_page":
+        m = _PAGE_PERMALINK.match(p.path or "")
+        return host in FB_HOSTS and ((bool(m) and m.group(1) == dest.external_id) or p.path == "/permalink.php")
+    if dest.channel == "telegram_channel":
+        m = _TG_PERMALINK.match(p.path or "")
+        return host == "t.me" and bool(m) and m.group(1) == dest.external_id
+    return False
 
 
 def manual_confirm(db: Session, post: Post, actor_id: int, outcome: str, permalink: str | None,
@@ -391,11 +410,9 @@ def manual_confirm(db: Session, post: Post, actor_id: int, outcome: str, permali
     if outcome in ("posted", "pending_admin"):
         if not permalink:
             raise invalid("Cần permalink bài đăng", code="permalink_required")
-        p = urlsplit(permalink)
-        m = _PERMALINK.match(p.path or "")
-        if (p.scheme != "https" or (p.hostname or "") not in ("www.facebook.com", "facebook.com", "m.facebook.com")
-                or not m or m.group(1) != dest.external_id):
-            raise invalid("Permalink phải là link bài trong đúng nhóm (https://www.facebook.com/groups/<id>/posts/<id>)",
+        if not valid_permalink(dest, permalink):
+            raise invalid("Permalink không khớp kênh (nhóm: https://www.facebook.com/groups/<id>/posts/<id>; "
+                          "Page: https://www.facebook.com/<page>/posts/<id>; Telegram: https://t.me/<channel>/<id>)",
                           code="invalid_permalink")
     now = utcnow()
     post.status = "MANUAL_REPORTED"
@@ -450,32 +467,41 @@ def cancel_pending_posts(db: Session, actor_id: int | None, reason: str, *, vouc
 
 
 def process_due(db: Session, now: datetime | None = None) -> dict:
-    """Beat task: SCHEDULED manual posts that are due → MANUAL_READY (after re-check); overdue → EXPIRED.
-    Automatic channels (Page/Telegram) are handled by the publisher (M3)."""
+    """Beat task. Due SCHEDULED posts: manual groups → MANUAL_READY; Page/Telegram → claim + enqueue publish job
+    (or MANUAL_READY when PUBLISH_MODE=off). Overdue beyond grace or voucher expired → EXPIRED (never post late)."""
+    from app.services.publisher import claim_for_publish
+
     now = now or utcnow()
-    stats = {"manual_ready": 0, "expired": 0, "blocked": 0}
-    due = db.scalars(select(Post).where(Post.status.in_(("SCHEDULED", "MANUAL_READY")), Post.scheduled_at <= now)).all()
+    grace = timedelta(minutes=get_settings().manual_grace_minutes)
+    mode = get_settings().publish_mode
+    stats = {"manual_ready": 0, "expired": 0, "blocked": 0, "enqueued": 0}
+    due = db.scalars(select(Post).where(Post.status.in_(("SCHEDULED", "MANUAL_READY")), Post.scheduled_at <= now)
+                     .order_by(Post.scheduled_at)).all()
     for p in due:
         dest = db.get(Destination, p.destination_id)
-        overdue = p.scheduled_at < now - MANUAL_GRACE
         v = db.get(Voucher, p.voucher_id)
-        if (v.expires_at and v.expires_at <= now) or (overdue and dest.is_manual):
+        voucher_expired = bool(v.expires_at and v.expires_at <= now)
+        if voucher_expired or p.scheduled_at < now - grace:
             prev = p.status
             p.status = "EXPIRED"
-            p.last_error = "Voucher hết hạn" if v.expires_at and v.expires_at <= now else "Quá hạn đăng, không đăng bù"
+            p.last_error = "Voucher hết hạn" if voucher_expired else "Quá hạn đăng, không đăng bù"
             audit.record(db, actor_id=None, action="post.expired", object_type="post", object_id=p.id,
                          changes={"status": {"from": prev, "to": "EXPIRED"}})
             stats["expired"] += 1
             continue
-        if p.status == "SCHEDULED" and dest.is_manual:
-            reasons = [r for r in guard_post(db, p, "manual_ready", now=now) if r != "duplicate_offer"]
-            if reasons:
-                p.last_error = "Bị chặn: " + ", ".join(reasons)
-                stats["blocked"] += 1
-                continue
-            p.status = "MANUAL_READY"
-            p.last_error = None
+        if p.status != "SCHEDULED":
+            continue
+        stage = "manual_ready" if (dest.is_manual or mode == "off") else "publish"
+        reasons = [r for r in guard_post(db, p, stage, now=now) if r != "duplicate_offer"]
+        if reasons:
+            p.last_error = "Bị chặn: " + ", ".join(reasons)
+            stats["blocked"] += 1
+            continue
+        if stage == "manual_ready":
+            p.status, p.last_error = "MANUAL_READY", None
             stats["manual_ready"] += 1
+        elif claim_for_publish(db, p, now):
+            stats["enqueued"] += 1
     return stats
 
 

@@ -12,10 +12,12 @@ from app.api.deps import READ_ROLES, DbDep, Page, check_version, pagination, req
 from app.api.schemas import PageOut
 from app.api.schemas_m2 import (
     ApprovalOut,
+    AttemptOut,
     BannerIn,
     CampaignCreate,
     CampaignOut,
     CampaignPatch,
+    CredentialIn,
     DestinationCreate,
     DestinationOut,
     DestinationPatch,
@@ -23,9 +25,11 @@ from app.api.schemas_m2 import (
     GenerateIn,
     ManualConfirmIn,
     MediaOut,
+    NotificationOut,
     PostOut,
     PostPatch,
     ReasonIn,
+    ReconcileIn,
     ScheduleIn,
     TemplateCreate,
     TemplateOut,
@@ -33,7 +37,7 @@ from app.api.schemas_m2 import (
     VersionIn,
 )
 from app.core.db import utcnow
-from app.core.errors import conflict, invalid, not_found
+from app.core.errors import AppError, conflict, invalid, not_found
 from app.core.netguard import is_url_allowed
 from app.models import (
     Approval,
@@ -41,7 +45,9 @@ from app.models import (
     Campaign,
     Destination,
     Media,
+    Notification,
     Post,
+    PublishAttempt,
     Template,
     TrackingLink,
     User,
@@ -483,7 +489,8 @@ def assistant_queue(db: Session = DbDep, _=Depends(require_roles("operator", "re
     for p, reasons in psvc.manual_queue(db):
         d = db.get(Destination, p.destination_id)
         rows.append({"post": _post_out(db, p, "manual_ready").model_dump(mode="json"),
-                     "destination": {"id": d.id, "name": d.name, "url": d.url, "rules_text": d.rules_text},
+                     "destination": {"id": d.id, "name": d.name, "url": d.url, "rules_text": d.rules_text,
+                                     "channel": d.channel, "external_id": d.external_id},
                      "blocked_reasons": reasons, "can_post": not reasons})
     return {"items": rows}
 
@@ -517,3 +524,137 @@ def redirect(slug: str, request: Request, db: Session = DbDep):
     return RedirectResponse(link.validated_target, status_code=302, headers={"Referrer-Policy": "no-referrer-when-downgrade",
                                                                               "Cache-Control": "no-store"})
 
+
+
+# =============== M3: publishing ops ===============
+
+ADMIN = Depends(require_roles("admin"))
+
+
+@router.get("/posts/{pid}/attempts", response_model=list[AttemptOut], tags=["posts"])
+def post_attempts(pid: int, db: Session = DbDep, _=READ):
+    _load_post(db, pid)
+    return db.scalars(select(PublishAttempt).where(PublishAttempt.post_id == pid).order_by(PublishAttempt.attempt_no)).all()
+
+
+@router.post("/posts/{pid}/retry", response_model=PostOut, tags=["posts"])
+def retry_post(pid: int, body: VersionIn, db: Session = DbDep, actor: User = CANCEL):
+    from app.services.publisher import retry
+
+    p = _load_post(db, pid, body.version)
+    retry(db, p, actor.id)
+    return _done(db, p)
+
+
+@router.post("/posts/{pid}/reconcile", response_model=PostOut, tags=["posts"])
+def reconcile_post(pid: int, body: ReconcileIn, db: Session = DbDep,
+                   actor: User = Depends(require_roles("reviewer", "operator"))):
+    from app.services.publisher import reconcile
+
+    p = _load_post(db, pid, body.version)
+    reconcile(db, p, actor.id, body.outcome, body.external_id, body.permalink, body.note)
+    return _done(db, p)
+
+
+@router.put("/destinations/{dest_id}/credential", response_model=DestinationOut, tags=["destinations"])
+def set_credential(dest_id: int, body: CredentialIn, db: Session = DbDep, actor: User = ADMIN):
+    from app.core.crypto import encrypt
+
+    d = db.get(Destination, dest_id)
+    if not d:
+        raise not_found()
+    check_version(d, body.version)
+    if d.channel == "facebook_group":
+        raise invalid("Nhóm Facebook chỉ đăng thủ công, không lưu token", code="manual_only")
+    d.encrypted_credential = encrypt(body.token.strip())
+    d.credential_set_at, d.credential_expires_at = utcnow(), body.expires_at
+    audit.record(db, actor_id=actor.id, action="destination.credential_set", object_type="destination", object_id=d.id,
+                 changes={"expires_at": body.expires_at})  # the token itself is never audited
+    _touch(d)
+    db.commit()
+    db.refresh(d)
+    return d
+
+
+@router.delete("/destinations/{dest_id}/credential", response_model=DestinationOut, tags=["destinations"])
+def delete_credential(dest_id: int, db: Session = DbDep, actor: User = ADMIN):
+    d = db.get(Destination, dest_id)
+    if not d:
+        raise not_found()
+    d.encrypted_credential, d.credential_set_at, d.credential_expires_at = None, None, None
+    audit.record(db, actor_id=actor.id, action="destination.credential_deleted", object_type="destination", object_id=d.id)
+    _touch(d)
+    db.commit()
+    db.refresh(d)
+    return d
+
+
+@router.post("/destinations/{dest_id}/check-credentials", tags=["destinations"])
+def check_credentials(dest_id: int, db: Session = DbDep, actor: User = ADMIN):
+    """Read-only provider call (no posting). Requires PUBLISH_MODE mock/live."""
+    from app.connectors.providers import ProviderUnavailable, get_provider
+
+    d = db.get(Destination, dest_id)
+    if not d:
+        raise not_found()
+    try:
+        r = get_provider(d).validate_credentials()
+    except ProviderUnavailable as e:
+        raise AppError(409, "provider_unavailable", str(e)) from e
+    ok = r.outcome == "published"
+    audit.record(db, actor_id=actor.id, action="destination.credential_checked", object_type="destination",
+                 object_id=d.id, changes={"ok": ok, "provider_code": r.provider_code})
+    db.commit()
+    return {"ok": ok, "provider_code": r.provider_code, "error": r.sanitized_error}
+
+
+@router.post("/destinations/{dest_id}/pause", response_model=DestinationOut, tags=["destinations"])
+def pause_destination(dest_id: int, body: ReasonIn, db: Session = DbDep, actor: User = DEST_MANAGE):
+    d = db.get(Destination, dest_id)
+    if not d:
+        raise not_found()
+    check_version(d, body.version)
+    d.paused_reason = body.reason
+    audit.record(db, actor_id=actor.id, action="destination.pause", object_type="destination", object_id=d.id,
+                 reason=body.reason)
+    _touch(d)
+    db.commit()
+    db.refresh(d)
+    return d
+
+
+@router.post("/destinations/{dest_id}/resume", response_model=DestinationOut, tags=["destinations"])
+def resume_destination(dest_id: int, body: VersionIn, db: Session = DbDep, actor: User = DEST_MANAGE):
+    d = db.get(Destination, dest_id)
+    if not d:
+        raise not_found()
+    check_version(d, body.version)
+    prev = d.paused_reason
+    d.paused_reason = None
+    audit.record(db, actor_id=actor.id, action="destination.resume", object_type="destination", object_id=d.id,
+                 changes={"paused_reason": {"from": prev, "to": None}}, reason=body.note)
+    _touch(d)
+    db.commit()
+    db.refresh(d)
+    return d
+
+
+@router.get("/notifications", response_model=PageOut[NotificationOut], tags=["notifications"])
+def list_notifications(pg: Page = Depends(pagination), unacked: bool = False, db: Session = DbDep, _=READ):
+    stmt = select(Notification)
+    if unacked:
+        stmt = stmt.where(Notification.acknowledged_at.is_(None))
+    total, items = _page(db, stmt, pg, Notification.id.desc())
+    return PageOut(items=items, page=pg.page, page_size=pg.page_size, total=total)
+
+
+@router.post("/notifications/{nid}/ack", response_model=NotificationOut, tags=["notifications"])
+def ack_notification(nid: int, db: Session = DbDep, actor: User = READ):
+    n = db.get(Notification, nid)
+    if not n:
+        raise not_found()
+    if n.acknowledged_at is None:
+        n.acknowledged_at, n.acknowledged_by = utcnow(), actor.id
+        db.commit()
+        db.refresh(n)
+    return n

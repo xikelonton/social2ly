@@ -20,5 +20,7 @@ celery.conf.update(
         "dispatch-outbox": {"task": "hub.dispatch_outbox", "schedule": 15.0},
         "expire-vouchers": {"task": "hub.expire_vouchers", "schedule": 300.0},
         "process-due-posts": {"task": "hub.process_due_posts", "schedule": 60.0},
+        "notification-checks": {"task": "hub.notification_checks", "schedule": 600.0},
+        "purge-clicks": {"task": "hub.purge_clicks", "schedule": 86400.0},
     },
 )

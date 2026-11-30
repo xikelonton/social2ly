@@ -4,7 +4,7 @@ import logging
 
 from app.core.context import configure_logging
 from app.core.db import SessionLocal, get_engine
-from app.services import jobs, sync  # noqa: F401  (registers job handlers)
+from app.services import affiliate, jobs, publisher, sync  # noqa: F401  (registers job handlers)
 from app.services.vouchers import expire_due
 from app.workers.celery_app import celery
 
@@ -54,5 +54,32 @@ def process_due_posts() -> dict:
         stats = process_due(db)
         db.commit()
         return stats
+    finally:
+        db.close()
+
+
+@celery.task(name="hub.notification_checks")
+def notification_checks() -> dict:
+    from app.services.notifications import periodic_checks
+
+    db = _sessions()()
+    try:
+        stats = periodic_checks(db)
+        db.commit()
+        return stats
+    finally:
+        db.close()
+
+
+@celery.task(name="hub.purge_clicks")
+def purge_clicks() -> int:
+    from app.core.db import utcnow
+    from app.services.analytics import purge_clicks as _purge
+
+    db = _sessions()()
+    try:
+        n = _purge(db, utcnow())
+        db.commit()
+        return n
     finally:
         db.close()

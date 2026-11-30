@@ -12,8 +12,16 @@
 - **Container**: chạy user không phải root, filesystem read-only, `no-new-privileges`. DB và Redis không publish port. Web chỉ bind `127.0.0.1`; TLS kết thúc ở Nginx host (HSTS, rate limit login).
 - **Web**: CSP chặt (`script-src 'self'`), `X-Frame-Options: DENY`, `nosniff`. API trả `Cache-Control: no-store`.
 
+## Bổ sung M2–M4
+- **Nội dung**: validator bắt buộc cho mọi provider. Kiểm tra: có disclosure, link đã xác thực là link duy nhất, có hạn dùng, không có con số ngoài dữ kiện nguồn, không có claim "chính thức" hay tạo khan hiếm giả. Template chỉ thay thế token đơn giản (không dùng `str.format`, nên không bị injection qua thuộc tính). Dữ liệu từ nguồn (AccessTrade) được coi là không tin cậy: loại bỏ HTML.
+- **Phê duyệt**: content_hash gắn với approval; mọi thay đổi đều làm mất duyệt. Mặc định tách người tạo và người duyệt. Bằng chứng đăng thủ công phân biệt `self_reported` và `verified` (người xác minh phải khác người báo cáo).
+- **Tracking**: không lưu IP hay user-agent đầy đủ, chỉ lưu cờ bot và loại thiết bị (không fingerprint). Click được xóa sau khi hết thời gian lưu. `/r/{slug}` kiểm tra lại đích theo allowlist ở mỗi lần truy cập (không có open redirect). Slug ngẫu nhiên 12 ký tự.
+- **Xuất bản**: chỉ dùng API chính thức (Graph, Telegram Bot). Egress allowlist gồm `graph.facebook.com` và `api.telegram.org`. Không giữ transaction trong lúc gọi provider. Mặc định fail closed (`PUBLISH_MODE=off`). Token được mã hóa và chỉ ghi qua API; lỗi trả về được làm sạch (bot token nằm trong URL).
+- **Affiliate**: webhook ký HMAC-SHA256 kèm timestamp (chống replay) và event_id duy nhất; không trừ hai lần hoa hồng; reversal có lịch sử append-only. Export CSV chống formula injection.
+
 ## Rủi ro còn lại / việc tiếp theo
 - DNS rebinding giữa bước kiểm tra IP và lúc kết nối: hiện chưa pin IP. Giảm thiểu bằng allowlist host cụ thể; nếu bật fetch tự động, nên thêm egress firewall ở tầng hạ tầng.
-- `ENCRYPTION_KEY` sẽ dùng ở M3 để mã hóa token provider; M1 chưa lưu token provider nào.
-- Chưa có CI dependency scan (đặt cho M4). Có thể chạy tay `pip-audit` và `npm audit`.
+- `ENCRYPTION_KEY` mất = không giải mã được token đã lưu (phải nhập lại token); xoay khóa cần nhập lại token cho từng kênh.
+- CI có `pip-audit` và `npm audit` ở chế độ chỉ báo cáo (không chặn build); cần review kết quả.
+- `react-router` v6 còn cảnh báo mức moderate (xem PROGRESS); cân nhắc nâng lên v7.
 - Rate limit in-memory chỉ đúng khi chạy một process (dev). Production dùng Redis.
