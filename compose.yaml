@@ -1,0 +1,108 @@
+# 2ly Social Marketing Hub — production/staging stack (Ubuntu + Docker Compose v2).
+#   cp .env.example .env   # fill in secrets
+#   docker compose config >/dev/null && docker compose up -d --build
+# DB/Redis are NOT published. Only the web container binds to 127.0.0.1 (host Nginx terminates HTTPS).
+name: hub
+
+x-backend: &backend
+  image: ${HUB_IMAGE_PREFIX:-2ly-hub}-api:${HUB_TAG:-latest}
+  build:
+    context: ./backend
+    target: runtime
+  restart: unless-stopped
+  env_file: .env
+  environment:
+    DATABASE_URL: mysql+pymysql://${MARIADB_USER:-hub}:${MARIADB_PASSWORD:?set MARIADB_PASSWORD}@mariadb:3306/${MARIADB_DATABASE:-hub}?charset=utf8mb4
+    REDIS_URL: redis://redis:6379/0
+    SECRETS_DIR: /run/secrets
+  volumes:
+    - ./secrets:/run/secrets:ro
+    - ./configs:/configs:ro
+  networks: [backend]
+  read_only: true
+  tmpfs: [/tmp]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  mariadb:
+    image: mariadb:11.4
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: ${MARIADB_DATABASE:-hub}
+      MARIADB_USER: ${MARIADB_USER:-hub}
+      MARIADB_PASSWORD: ${MARIADB_PASSWORD:?set MARIADB_PASSWORD}
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?set MARIADB_ROOT_PASSWORD}
+      TZ: UTC
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci", "--default-time-zone=+00:00"]
+    volumes:
+      - mariadb_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    networks: [backend]
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    networks: [backend]
+
+  migrate:
+    <<: *backend
+    restart: "no"
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      mariadb: {condition: service_healthy}
+
+  api:
+    <<: *backend
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health/ready',timeout=3).status==200 else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  worker:
+    <<: *backend
+    command: ["celery", "-A", "app.workers.celery_app:celery", "worker", "-Q", "hub", "--concurrency", "2", "--loglevel", "INFO"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+
+  beat:
+    # Exactly ONE beat instance (spec §3). Do not scale this service.
+    <<: *backend
+    command: ["celery", "-A", "app.workers.celery_app:celery", "beat", "--loglevel", "INFO", "--schedule", "/tmp/celerybeat-schedule"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+
+  web:
+    image: ${HUB_IMAGE_PREFIX:-2ly-hub}-web:${HUB_TAG:-latest}
+    build:
+      context: ./frontend
+    restart: unless-stopped
+    depends_on:
+      api: {condition: service_healthy}
+    ports:
+      - "127.0.0.1:${HUB_HTTP_PORT:-8080}:8080"
+    networks: [backend]
+    read_only: true
+    tmpfs: [/tmp, /var/cache/nginx]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  mariadb_data:
+
+networks:
+  backend:

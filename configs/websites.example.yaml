@@ -1,0 +1,48 @@
+# Website configuration loaded with: python -m app.cli load-websites --file /configs/websites.yaml
+# Không chứa secret. Adapter cần xác thực dùng config.secret_ref = tên biến môi trường / secret file.
+# Tỷ trọng (weight) là cấu hình chiến dịch ban đầu, KHÔNG phải cam kết traffic.
+websites:
+  - domain: 2ly.vn
+    name: 2ly.vn — voucher đồ uống đa thương hiệu
+    base_url: https://2ly.vn/
+    timezone: Asia/Ho_Chi_Minh
+    adapter_type: manual        # chưa có API nguồn → nhập tay/CSV (spec §8, blocker §18)
+    weight: 60
+    enabled: true
+  - domain: voucher-highlands.com.vn
+    name: Voucher Highlands (chuyên sâu)
+    base_url: https://voucher-highlands.com.vn/
+    timezone: Asia/Ho_Chi_Minh
+    adapter_type: manual
+    weight: 20
+    enabled: true
+  - domain: voucherhighlands.com.vn
+    name: Voucher Highlands (thử nghiệm landing)
+    base_url: https://voucherhighlands.com.vn/
+    timezone: Asia/Ho_Chi_Minh
+    adapter_type: manual
+    weight: 20
+    enabled: true
+    notes: Chưa xác minh là site riêng hay alias. Nếu là alias, đặt canonical_domain và không tính hai lần.
+    # canonical_domain: voucher-highlands.com.vn
+
+  # Ví dụ adapter API do chủ website cung cấp (chỉ bật khi đã có API thật):
+  # - domain: 2ly.vn
+  #   adapter_type: json_api
+  #   config:
+  #     endpoint: https://2ly.vn/api/vouchers
+  #     items_path: data
+  #     next_cursor_path: meta.next_cursor
+  #     field_map: {external_id: id, brand_slug: brand.slug, expires_at: expires_at}
+  #     secret_ref: SOURCE_API_2LY
+  #     stale_ttl_hours: 24
+
+brands:
+  - slug: highlands
+    name: Highlands Coffee
+    default_commission_amount: 1500   # mức tham chiếu 1.500 VND/đơn thành công (spec §1)
+    currency: VND
+  - slug: katinat
+    name: Katinat           # hoa hồng: cấu hình theo hợp đồng
+  - slug: phe-la
+    name: Phê La            # hoa hồng: cấu hình theo hợp đồng

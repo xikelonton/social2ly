@@ -1,0 +1,13 @@
+services:
+  hub:
+    build: .
+    ports:
+      - "127.0.0.1:8088:8000"
+    environment:
+      ADMIN_TOKEN: ${ADMIN_TOKEN:?Set ADMIN_TOKEN}
+      DB_PATH: /data/hub.db
+    volumes:
+      - hubdata:/data
+    restart: unless-stopped
+volumes:
+  hubdata:

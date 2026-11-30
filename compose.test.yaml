@@ -1,0 +1,43 @@
+# Integration tests against real MariaDB + Redis (isolated, throwaway data on tmpfs).
+#   docker compose -f compose.test.yaml run --rm --build tests
+#   docker compose -f compose.test.yaml down -v
+name: hub-test
+
+services:
+  mariadb:
+    image: mariadb:11.4
+    environment:
+      MARIADB_DATABASE: hub_test
+      MARIADB_USER: hub
+      MARIADB_PASSWORD: test-only-password
+      MARIADB_ROOT_PASSWORD: test-only-root
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci", "--default-time-zone=+00:00"]
+    tmpfs: [/var/lib/mysql]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  redis:
+    image: redis:7.4-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+
+  tests:
+    image: hub-test-tests
+    build:
+      context: ./backend
+      target: test
+    volumes:
+      - ./configs:/configs:ro
+    environment:
+      APP_ENV: test
+      COOKIE_SECURE: "false"
+      DATABASE_URL: mysql+pymysql://hub:test-only-password@mariadb:3306/hub_test?charset=utf8mb4
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      mariadb: {condition: service_healthy}
+      redis: {condition: service_healthy}
