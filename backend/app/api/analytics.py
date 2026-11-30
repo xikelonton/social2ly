@@ -11,6 +11,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import DbDep, Page, pagination, require_roles
+from app.core.cache import cached
+from app.core.config import get_settings
 from app.core.db import utcnow
 from app.core.errors import invalid
 from app.models import AffiliateOrder, AffiliateOrderEvent, User
@@ -25,8 +27,14 @@ ANALYST = Depends(require_roles("analyst"))
 FIN = Depends(require_roles("analyst", "editor"))
 
 
+def _ttl() -> int:
+    return get_settings().analytics_cache_seconds
+
+
 def _range(start, end):
     end = end or utcnow()
+    if not start:  # round the default window to the minute so the cache can be reused
+        end = end.replace(second=0, microsecond=0) + timedelta(minutes=1)  # round UP: never drop recent events
     start = start or end - timedelta(days=30)
     if end <= start or (end - start).days > 400:
         raise invalid("Khoảng thời gian 1-400 ngày")
@@ -37,15 +45,20 @@ def _range(start, end):
 def analytics_summary(start: AwareDatetime | None = None, end: AwareDatetime | None = None, website_id: int | None = None,
                       channel: str | None = None, campaign_id: int | None = None, db: Session = DbDep, _=ANALYST):
     s, e = _range(start, end)
-    return an.summary(db, s, e, website_id=website_id, channel=channel, campaign_id=campaign_id)
+    params = {"s": s, "e": e, "w": website_id, "ch": channel, "c": campaign_id}
+    return cached("summary", params, _ttl(), lambda: an.summary(db, s, e, website_id=website_id, channel=channel,
+                                                                 campaign_id=campaign_id))
 
 
 @router.get("/analytics/{by}")
 def analytics_breakdown(by: Literal["posts", "websites", "destinations"], start: AwareDatetime | None = None,
                         end: AwareDatetime | None = None, website_id: int | None = None, channel: str | None = None,
-                        campaign_id: int | None = None, db: Session = DbDep, _=ANALYST):
+                        campaign_id: int | None = None, limit: int = Query(200, ge=1, le=2000), db: Session = DbDep,
+                        _=ANALYST):
     s, e = _range(start, end)
-    return {"items": an.breakdown(db, s, e, by, website_id=website_id, channel=channel, campaign_id=campaign_id)}
+    params = {"by": by, "s": s, "e": e, "w": website_id, "ch": channel, "c": campaign_id, "l": limit}
+    return cached("breakdown", params, _ttl(), lambda: {"items": an.breakdown(
+        db, s, e, by, limit=limit, website_id=website_id, channel=channel, campaign_id=campaign_id)})
 
 
 @router.get("/analytics-recommendations")

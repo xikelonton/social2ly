@@ -43,3 +43,5 @@ same origin (the refresh cookie is `SameSite=Strict`, path `/api/v1/auth`).
 Security notes: the access token is never written to web storage; `dangerouslySetInnerHTML` is not used; external
 links open with `rel="noopener noreferrer"` and only for http(s) URLs; post-login redirects accept in-app paths only.
 Role-based button gating is cosmetic — the server enforces RBAC.
+
+> Windows: chạy `npm test` từ PowerShell/cmd (`C:\...`). Trong Git Bash, đường dẫn ổ `c:` viết thường có thể khiến vitest nạp module 2 lần (lỗi "failed to find the current suite"). CI Linux không bị.

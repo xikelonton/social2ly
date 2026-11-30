@@ -54,6 +54,7 @@ class Settings(BaseSettings):
     click_retention_days: int = 180
     analytics_min_clicks: int = 300   # minimum sample before suggesting allocation changes (spec §11, M15)
     analytics_min_orders: int = 10
+    analytics_cache_seconds: int = 60  # 0 disables; dashboards accept up to this staleness
     accesstrade_api_base: str = "https://api.accesstrade.vn/v1"
 
     @field_validator("app_env")

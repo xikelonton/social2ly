@@ -24,6 +24,7 @@ from app.models import Brand, User, Voucher, VoucherRevision, Website
 from app.models.voucher import VOUCHER_STATUSES
 from app.services import csv_import, idempotency
 from app.services import vouchers as svc
+from app.services.settings import is_globally_paused
 
 router = APIRouter(tags=["vouchers"])
 READ = Depends(require_roles(*READ_ROLES))
@@ -31,12 +32,12 @@ EDIT = Depends(require_roles("editor"))
 VERIFY = Depends(require_roles("editor", "reviewer"))
 
 
-def _out(db: Session, v: Voucher, website: Website | None = None) -> VoucherOut:
+def _out(db: Session, v: Voucher, website: Website | None = None, paused: bool | None = None) -> VoucherOut:
     website = website or db.get(Website, v.website_id)
     now = utcnow()
     out = VoucherOut.model_validate(v)
     out.stale = svc.is_stale(v, website, now)
-    out.eligibility = svc.eligibility_reasons(db, v, website, now)
+    out.eligibility = svc.eligibility_reasons(db, v, website, now, paused=paused)
     return out
 
 
@@ -74,7 +75,8 @@ def list_vouchers(
     order = {"expires_at": Voucher.expires_at.asc(), "-created_at": Voucher.id.desc(), "title": Voucher.title}[sort]
     rows = db.scalars(stmt.order_by(order).offset(pg.offset).limit(pg.page_size)).all()
     sites = {w.id: w for w in db.scalars(select(Website)).all()}
-    return PageOut(items=[_out(db, v, sites[v.website_id]) for v in rows], page=pg.page,
+    paused = is_globally_paused(db)
+    return PageOut(items=[_out(db, v, sites[v.website_id], paused) for v in rows], page=pg.page,
                    page_size=pg.page_size, total=total)
 
 

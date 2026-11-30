@@ -119,6 +119,7 @@ class Post(IdMixin, TimestampMixin, VersionMixin, Base):
         Index("ix_posts_destination_scheduled", "destination_id", "scheduled_at"),
         Index("ix_posts_offer_destination", "offer_key", "destination_id"),
         Index("ix_posts_voucher", "voucher_id"),
+        Index("ix_posts_scheduled", "scheduled_at"),  # calendar range scans
     )
 
     campaign_id: Mapped[int] = mapped_column(ForeignKey("campaigns.id"), nullable=False)

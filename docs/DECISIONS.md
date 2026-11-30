@@ -62,5 +62,10 @@
 - D27 Analytics chỉ dùng dữ liệu thật. Click chỉ được đếm khi đi qua `/r/{slug}`, đã lọc bot. Click từ link trực tiếp + UTM phải đo bằng GA4 trên website (chưa tích hợp GA4 Data API). CTR = N/A vì không có nguồn impression. Gợi ý phân bổ (M15) chỉ đưa ra khi website đủ mẫu (≥300 click và ≥10 đơn) và cần người áp dụng.
 - D28 Phạm vi P1/P2 cắt theo spec §16 (giảm P1/P2 trước guardrails): A/B (M14) thực hiện qua phân bổ website + so sánh EPC; chưa có biến thể nội dung. Video (M16), SEO/GSC (M17), GA4 Data API, OpenAI/Ollama provider: chưa làm.
 
+## Decisions v1.0.1
+- D29 Guard theo từng bài là thao tác tốn kém, nên danh sách chỉ tính khi được yêu cầu (`with_guard=true`, phân trang nhỏ). Chi tiết bài, hàng đợi Assistant và mọi bước chuyển trạng thái luôn chạy guard đầy đủ.
+- D30 Analytics chấp nhận số liệu trễ tối đa 60 s (cache Redis) để giữ p95. Các trạng thái quy trình hay quyền không bao giờ được cache.
+- D31 Đo hiệu năng bằng dữ liệu tổng hợp, chỉ trong DB test (script tự chặn nếu không phải DB test). Không seed dữ liệu giả vào staging hoặc production.
+
 ## Blockers (cần PO) — xem spec §18
 voucherhighlands.com.vn alias hay site riêng; API nguồn voucher từng site; danh sách Page/nhóm/channel + quyền Meta; affiliate network/SubID/webhook; VPS/DNS/SSL/backup.

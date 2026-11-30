@@ -2,6 +2,22 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), phiên bản theo SemVer.
 
+## [1.0.1] - 2026-11-30 — Hardening: hiệu năng & bảo mật phụ thuộc
+
+### Added
+- `backend/scripts/perf_check.py`: kiểm tra tải ở quy mô pilot (spec §13). Seed 3 website, 50 kênh, 1.000 voucher, 10.000 bài, 50.000 click, 2.000 đơn vào DB **test**; chạy uvicorn thật với 10 client đồng thời. Script từ chối chạy nếu DB không phải DB test.
+- Cache analytics qua Redis (`ANALYTICS_CACHE_SECONDS`, mặc định 60s); màn hình có ghi chú về độ trễ số liệu.
+- Migration 0005: index `posts(scheduled_at)` phục vụ calendar.
+
+### Changed
+- `GET /posts` chỉ tính guard cho từng bài khi gọi với `with_guard=true` (các trang Approval, Posts, Campaign có truyền tham số này). Global pause chỉ đọc một lần mỗi request. `GET /calendar` trả về model gọn `CalendarItem` (không có nội dung bài).
+- Analytics: chỉ join bảng khi filter cần đến; breakdown xếp hạng trước rồi chỉ tính KPI cho top N (`limit`, mặc định 200).
+- API chạy 3 worker uvicorn (`API_WORKERS`).
+- Nâng `react-router-dom` 6.30.6 → 7.18.5: vá 2 cảnh báo moderate; `npm audit --omit=dev` báo 0 lỗ hổng.
+
+### Performance (MariaDB, Docker Desktop laptop, 10 client đồng thời)
+- p95 tổng giảm từ 8.624 ms xuống **228 ms** (mục tiêu < 500 ms). `/calendar` (1.000 bài/tuần, 180 KB) mất 50–70 ms khi gọi tuần tự nhưng khoảng 1 s khi chạy song song trên laptop. Cần đo lại trên staging.
+
 ## [1.0.0] - 2026-11-30 — Milestones 2–4 (cần PO nghiệm thu)
 
 ### Added — M2 (nội dung & quy trình)

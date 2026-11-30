@@ -308,3 +308,16 @@ class NotificationOut(ORM):
     created_at: datetime
     acknowledged_at: datetime | None
     acknowledged_by: int | None
+
+
+class CalendarItem(ORM):
+    """Light calendar row (no body) — keeps the week view fast at pilot scale."""
+    id: int
+    status: str
+    scheduled_at: datetime | None
+    destination_id: int
+    website_id: int
+    campaign_id: int
+    voucher_id: int
+    headline: str
+    version: int

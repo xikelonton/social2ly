@@ -298,11 +298,12 @@ def is_stale(v: Voucher, website: Website, now: datetime | None = None) -> bool:
     return v.source_checked_at is None or now - v.source_checked_at > timedelta(hours=ttl_h)
 
 
-def eligibility_reasons(db: Session, v: Voucher, website: Website, now: datetime | None = None) -> list[str]:
+def eligibility_reasons(db: Session, v: Voucher, website: Website, now: datetime | None = None,
+                        paused: bool | None = None) -> list[str]:
     """Empty list ⇒ the voucher may be used for publishing. Re-run right before any publish."""
     now = now or utcnow()
     reasons: list[str] = []
-    if is_globally_paused(db):
+    if (is_globally_paused(db) if paused is None else paused):
         reasons.append("global_pause")
     if not website.enabled:
         reasons.append("website_disabled")

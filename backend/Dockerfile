@@ -21,5 +21,6 @@ COPY requirements-dev.txt .
 RUN pip install -r requirements-dev.txt
 COPY pyproject.toml ./
 COPY tests ./tests
+COPY scripts ./scripts
 USER hub
 CMD ["python", "-m", "pytest", "-p", "no:logging", "-p", "no:cacheprovider"]

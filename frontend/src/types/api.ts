@@ -695,3 +695,9 @@ export interface AffiliateSyncStarted {
   job_id: number;
   status: string;
 }
+
+/** Light row returned by GET /calendar (no body). */
+export type CalendarItem = Pick<
+  Post,
+  'id' | 'status' | 'scheduled_at' | 'destination_id' | 'website_id' | 'campaign_id' | 'voucher_id' | 'headline' | 'version'
+>;

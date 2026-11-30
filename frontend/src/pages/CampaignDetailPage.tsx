@@ -23,7 +23,7 @@ export function CampaignDetailPage() {
   const campaign = useAsync(() => api.campaign(campaignId), [campaignId]);
   const refs = useAsync(() => Promise.all([api.allWebsites(), api.allBrands(), api.allDestinations()]), []);
   const [page, setPage] = useState(1);
-  const posts = useAsync(() => api.posts({ campaign_id: campaignId, page, page_size: PAGE_SIZE }), [campaignId, page]);
+  const posts = useAsync(() => api.posts({ campaign_id: campaignId, page, page_size: PAGE_SIZE, with_guard: true }), [campaignId, page]);
   const [dialog, setDialog] = useState<'edit' | 'generate' | null>(null);
   const [nextStatus, setNextStatus] = useState<CampaignStatus | ''>('');
   const [confirmStatus, setConfirmStatus] = useState(false);

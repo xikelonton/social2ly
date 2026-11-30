@@ -12,7 +12,7 @@ export function ScheduleDialog({
   onDone,
   onClose,
 }: {
-  post: Post;
+  post: Pick<Post, 'id' | 'version' | 'scheduled_at'>;
   title?: string;
   destinationName?: string;
   onDone: (p: Post) => void;

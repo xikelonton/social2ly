@@ -22,11 +22,14 @@ def _ratio(a, b):
 
 
 def _clicks(db: Session, start: datetime, end: datetime, group_col=None, **filters):
-    q = (select(*( [group_col] if group_col is not None else []), func.count(ClickEvent.id))
+    q = (select(*([group_col] if group_col is not None else []), func.count(ClickEvent.id))
          .join(TrackingLink, TrackingLink.id == ClickEvent.tracking_link_id)
-         .join(Post, Post.id == TrackingLink.post_id)
-         .join(Destination, Destination.id == Post.destination_id)
          .where(ClickEvent.occurred_at >= start, ClickEvent.occurred_at < end, ClickEvent.bot_flag.is_(False)))
+    if group_col is TrackingLink.post_id and not any(filters.values()):
+        return {k: n for k, n in db.execute(q.group_by(group_col)).all()}  # fast path: no Post join needed
+    q = q.join(Post, Post.id == TrackingLink.post_id)
+    if filters.get("channel"):
+        q = q.join(Destination, Destination.id == Post.destination_id)
     q = _apply(q, **filters)
     if group_col is not None:
         return {k: n for k, n in db.execute(q.group_by(group_col)).all()}
@@ -47,9 +50,12 @@ def _orders(db: Session, start: datetime, end: datetime, group_col=None, **filte
     allow_demo = get_settings().app_env in ("demo", "test")
     q = (select(*([group_col] if group_col is not None else []), AffiliateOrder.status, func.count(AffiliateOrder.id),
                 func.coalesce(func.sum(AffiliateOrder.commission), 0))
-         .outerjoin(Post, Post.id == AffiliateOrder.post_id)
-         .outerjoin(Destination, Destination.id == Post.destination_id)
          .where(AffiliateOrder.occurred_at >= start, AffiliateOrder.occurred_at < end))
+    needs_post = bool(filters.get("channel") or filters.get("campaign_id")) or group_col is Post.destination_id
+    if needs_post:
+        q = q.outerjoin(Post, Post.id == AffiliateOrder.post_id)
+    if filters.get("channel"):
+        q = q.outerjoin(Destination, Destination.id == Post.destination_id)
     if not allow_demo:
         q = q.where(AffiliateOrder.is_demo.is_(False))
     if filters.get("website_id"):
@@ -101,23 +107,31 @@ def summary(db: Session, start: datetime, end: datetime, website_id=None, channe
                                        .where(Post.published_at >= start, Post.published_at < end), **f)) or 0
     return {"range": {"start": start, "end": end}, **_kpis(clicks, orders, cost), "bot_clicks_filtered": bot,
             "orders_unattributed": unattributed, "posts_published": posts_published,
-            "notes": ["Click chỉ đếm qua link redirect /r/; bài dùng link trực tiếp được đo bằng GA4 trên website.",
+            "notes": [f"Số liệu được cache tối đa {get_settings().analytics_cache_seconds}s.",
+                      "Click chỉ đếm qua link redirect /r/; bài dùng link trực tiếp được đo bằng GA4 trên website.",
                       "Doanh thu = hoa hồng đơn approved; không tính click outbound là đơn."]}
 
 
-def breakdown(db: Session, start: datetime, end: datetime, by: str, **filters) -> list[dict]:
-    col = {"posts": Post.id, "websites": Post.website_id, "destinations": Post.destination_id}[by]
+def breakdown(db: Session, start: datetime, end: datetime, by: str, limit: int | None = None, **filters) -> list[dict]:
+    col = {"posts": TrackingLink.post_id, "websites": Post.website_id, "destinations": Post.destination_id}[by]
     order_col = {"posts": AffiliateOrder.post_id, "websites": AffiliateOrder.website_id, "destinations": Post.destination_id}[by]
     clicks = _clicks(db, start, end, group_col=col, **filters)
     orders = _orders(db, start, end, group_col=order_col, **filters)
     keys = {k for k in set(clicks) | set(orders) if k is not None}
+    if limit and len(keys) > limit:
+        # Rank cheaply first (approved commission, clicks), then build KPI rows only for the top `limit`.
+        def score(k):
+            appr = orders.get(k, {}).get("approved", {"commission": ZERO})["commission"]
+            return (appr, clicks.get(k, 0))
+        keys = set(sorted(keys, key=score, reverse=True)[:limit])
     names = {}
     if by == "websites":
         names = {w.id: w.domain for w in db.scalars(select(Website).where(Website.id.in_(keys))).all()} if keys else {}
     elif by == "destinations":
         names = {d.id: d.name for d in db.scalars(select(Destination).where(Destination.id.in_(keys))).all()} if keys else {}
     rows = [{"id": k, "name": names.get(k, str(k)), **_kpis(clicks.get(k, 0), orders.get(k, {}))} for k in keys]
-    return sorted(rows, key=lambda r: (Decimal(r["commission_approved"]), r["clicks"] or 0), reverse=True)
+    rows.sort(key=lambda r: (Decimal(r["commission_approved"]), r["clicks"] or 0), reverse=True)
+    return rows[:limit] if limit else rows
 
 
 def recommendations(db: Session, start: datetime, end: datetime, campaign_id: int | None = None) -> dict:

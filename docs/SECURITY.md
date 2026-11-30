@@ -23,5 +23,6 @@
 - DNS rebinding giữa bước kiểm tra IP và lúc kết nối: hiện chưa pin IP. Giảm thiểu bằng allowlist host cụ thể; nếu bật fetch tự động, nên thêm egress firewall ở tầng hạ tầng.
 - `ENCRYPTION_KEY` mất = không giải mã được token đã lưu (phải nhập lại token); xoay khóa cần nhập lại token cho từng kênh.
 - CI có `pip-audit` và `npm audit` ở chế độ chỉ báo cáo (không chặn build); cần review kết quả.
-- `react-router` v6 còn cảnh báo mức moderate (xem PROGRESS); cân nhắc nâng lên v7.
+- Đã nâng `react-router-dom` lên 7.18.5 (`npm audit --omit=dev`: 0 lỗ hổng tại 2026-11-30).
+- Repo GitHub đang public: không commit secret, `.env` hay `secrets/`; nên chuyển repo sang private.
 - Rate limit in-memory chỉ đúng khi chạy một process (dev). Production dùng Redis.

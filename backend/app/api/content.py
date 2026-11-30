@@ -14,6 +14,7 @@ from app.api.schemas_m2 import (
     ApprovalOut,
     AttemptOut,
     BannerIn,
+    CalendarItem,
     CampaignCreate,
     CampaignOut,
     CampaignPatch,
@@ -58,6 +59,7 @@ from app.services import campaigns as csvc
 from app.services import destinations as dsvc
 from app.services import posts as psvc
 from app.services.content import check_template
+from app.services.settings import is_globally_paused
 
 router = APIRouter()
 public_router = APIRouter(tags=["tracking"])
@@ -310,12 +312,13 @@ def generate_posts(cid: int, body: GenerateIn, db: Session = DbDep, actor: User 
 
 # =============== posts ===============
 
-def _post_out(db: Session, p: Post, stage: str | None = None) -> PostOut:
+def _post_out(db: Session, p: Post, stage: str | None = None, with_guard: bool = True,
+              paused: bool | None = None) -> PostOut:
     out = PostOut.model_validate(p)
-    if p.status not in ("PUBLISHED", "MANUAL_REPORTED", "CANCELLED", "REJECTED", "EXPIRED", "FAILED"):
+    if with_guard and p.status not in ("PUBLISHED", "MANUAL_REPORTED", "CANCELLED", "REJECTED", "EXPIRED", "FAILED"):
         st = stage or {"DRAFT": "submit", "IN_REVIEW": "approve", "APPROVED": "schedule", "SCHEDULED": "schedule",
                        "MANUAL_READY": "manual_ready"}.get(p.status, "publish")
-        out.guard = [r for r in psvc.guard_post(db, p, st) if not (r == "duplicate_offer" and st != "schedule")
+        out.guard = [r for r in psvc.guard_post(db, p, st, paused=paused) if not (r == "duplicate_offer" and st != "schedule")
                      and not (r == "past_schedule" and p.status != "APPROVED")]
     return out
 
@@ -339,7 +342,8 @@ def _done(db: Session, p: Post) -> PostOut:
 @router.get("/posts", response_model=PageOut[PostOut], tags=["posts"])
 def list_posts(pg: Page = Depends(pagination), status: str | None = None, campaign_id: int | None = None,
                destination_id: int | None = None, website_id: int | None = None, voucher_id: int | None = None,
-               q: str | None = Query(None, max_length=100), db: Session = DbDep, _=READ):
+               q: str | None = Query(None, max_length=100), with_guard: bool = False, db: Session = DbDep, _=READ):
+    """`with_guard=true` adds per-post guard reasons (costly; use small pages)."""
     stmt = select(Post)
     for col, val in ((Post.status, status), (Post.campaign_id, campaign_id), (Post.destination_id, destination_id),
                      (Post.website_id, website_id), (Post.voucher_id, voucher_id)):
@@ -347,7 +351,9 @@ def list_posts(pg: Page = Depends(pagination), status: str | None = None, campai
             stmt = stmt.where(col == val)
     stmt = psvc.search_filter(stmt, q)
     total, items = _page(db, stmt, pg, Post.id.desc())
-    return PageOut(items=[_post_out(db, p) for p in items], page=pg.page, page_size=pg.page_size, total=total)
+    paused = is_globally_paused(db)
+    return PageOut(items=[_post_out(db, p, with_guard=with_guard, paused=paused) for p in items], page=pg.page,
+                   page_size=pg.page_size, total=total)
 
 
 @router.get("/posts/{pid}", response_model=PostOut, tags=["posts"])
@@ -469,7 +475,7 @@ def get_media_file(mid: int, db: Session = DbDep, _=READ):
 
 # =============== calendar & assistant ===============
 
-@router.get("/calendar", response_model=list[PostOut], tags=["calendar"])
+@router.get("/calendar", response_model=list[CalendarItem], tags=["calendar"])
 def calendar(start: AwareDatetime, end: AwareDatetime, destination_id: int | None = None,
              website_id: int | None = None, db: Session = DbDep, _=READ):
     if end <= start or (end - start).days > 62:
@@ -480,7 +486,7 @@ def calendar(start: AwareDatetime, end: AwareDatetime, destination_id: int | Non
         stmt = stmt.where(Post.destination_id == destination_id)
     if website_id:
         stmt = stmt.where(Post.website_id == website_id)
-    return [_post_out(db, p) for p in db.scalars(stmt.order_by(Post.scheduled_at).limit(1000)).all()]
+    return db.scalars(stmt.order_by(Post.scheduled_at).limit(1000)).all()
 
 
 @router.get("/assistant/queue", tags=["assistant"])

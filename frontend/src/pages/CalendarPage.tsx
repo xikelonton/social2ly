@@ -8,7 +8,7 @@ import { ErrorBox, Loading, PageHeader } from '../components/ui';
 import { addDays, dayHeading, groupByVnDay, vnDayKey, vnTime, vnWeekStart, weekRange } from '../lib/calendar';
 import { hasRole } from '../lib/roles';
 import { useAsync } from '../lib/useAsync';
-import type { Post } from '../types/api';
+import type { CalendarItem } from '../types/api';
 
 const RESCHEDULABLE = new Set(['APPROVED', 'SCHEDULED']);
 
@@ -36,7 +36,7 @@ export function CalendarPage() {
   const refs = useAsync(() => Promise.all([api.allWebsites(), api.allDestinations()]), []);
   const [websites, dests] = refs.data ?? [[], []];
   const destById = new Map(dests.map((d) => [d.id, d]));
-  const [moving, setMoving] = useState<Post | null>(null);
+  const [moving, setMoving] = useState<CalendarItem | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const canSchedule = hasRole(user, 'editor');
 

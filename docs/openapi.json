@@ -2070,6 +2070,7 @@
      "posts"
     ],
     "summary": "List Posts",
+    "description": "`with_guard=true` adds per-post guard reasons (costly; use small pages).",
     "operationId": "list_posts_api_v1_posts_get",
     "parameters": [
      {
@@ -2167,6 +2168,16 @@
         }
        ],
        "title": "Q"
+      }
+     },
+     {
+      "name": "with_guard",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean",
+       "default": false,
+       "title": "With Guard"
       }
      },
      {
@@ -3027,7 +3038,7 @@
         "schema": {
          "type": "array",
          "items": {
-          "$ref": "#/components/schemas/PostOut"
+          "$ref": "#/components/schemas/CalendarItem"
          },
          "title": "Response Calendar Api V1 Calendar Get"
         }
@@ -3796,6 +3807,18 @@
         }
        ],
        "title": "Campaign Id"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 2000,
+       "minimum": 1,
+       "default": 200,
+       "title": "Limit"
       }
      }
     ],
@@ -5058,6 +5081,68 @@
      "version"
     ],
     "title": "BrandPatch"
+   },
+   "CalendarItem": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "scheduled_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scheduled At"
+     },
+     "destination_id": {
+      "type": "integer",
+      "title": "Destination Id"
+     },
+     "website_id": {
+      "type": "integer",
+      "title": "Website Id"
+     },
+     "campaign_id": {
+      "type": "integer",
+      "title": "Campaign Id"
+     },
+     "voucher_id": {
+      "type": "integer",
+      "title": "Voucher Id"
+     },
+     "headline": {
+      "type": "string",
+      "title": "Headline"
+     },
+     "version": {
+      "type": "integer",
+      "title": "Version"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "status",
+     "scheduled_at",
+     "destination_id",
+     "website_id",
+     "campaign_id",
+     "voucher_id",
+     "headline",
+     "version"
+    ],
+    "title": "CalendarItem",
+    "description": "Light calendar row (no body) — keeps the week view fast at pilot scale."
    },
    "CampaignCreate": {
     "properties": {

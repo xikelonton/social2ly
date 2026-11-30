@@ -83,13 +83,15 @@ def lock_destination(db: Session, destination_id: int) -> Destination:
 # ---------------- guard ----------------
 
 def guard(db: Session, *, voucher: Voucher, website: Website, destination: Destination, campaign: Campaign,
-          brand: Brand, when: datetime | None, stage: str, post: Post | None = None, now: datetime | None = None) -> list[str]:
+          brand: Brand, when: datetime | None, stage: str, post: Post | None = None, now: datetime | None = None,
+          paused: bool | None = None) -> list[str]:
     """Job guard (spec §10). stage ∈ create|submit|approve|schedule|manual_ready|publish. Empty list ⇒ allowed."""
     now = now or utcnow()
     reasons: list[str] = []
     # Eligibility (verified, not stale, not expired…) is evaluated NOW; expiry vs. the planned time is checked below.
-    reasons += [r for r in vsvc.eligibility_reasons(db, voucher, website, now=now) if r != "global_pause"]
-    if is_globally_paused(db):
+    paused = is_globally_paused(db) if paused is None else paused
+    reasons += [r for r in vsvc.eligibility_reasons(db, voucher, website, now=now, paused=paused) if r != "global_pause"]
+    if paused:
         reasons.append("global_pause")
     if stage in ("schedule", "manual_ready", "publish") and campaign.status != "active":
         reasons.append("campaign_inactive")
@@ -155,10 +157,12 @@ def _rate_limited(db: Session, destination: Destination, when: datetime, exclude
     return len(db.scalars(q).all()) >= max(destination.max_posts_per_window, 1)
 
 
-def guard_post(db: Session, post: Post, stage: str, when: datetime | None = None, now: datetime | None = None) -> list[str]:
+def guard_post(db: Session, post: Post, stage: str, when: datetime | None = None, now: datetime | None = None,
+               paused: bool | None = None) -> list[str]:
     c = load_ctx(db, post)
     return guard(db, voucher=c.voucher, website=c.website, destination=c.destination, campaign=c.campaign,
-                 brand=c.brand, when=when if when is not None else post.scheduled_at, stage=stage, post=post, now=now)
+                 brand=c.brand, when=when if when is not None else post.scheduled_at, stage=stage, post=post, now=now,
+                 paused=paused)
 
 
 def _blocked(reasons: list[str], message: str = "Không đủ điều kiện") -> AppError:

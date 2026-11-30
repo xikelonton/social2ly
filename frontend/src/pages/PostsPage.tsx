@@ -22,7 +22,7 @@ export function PostsPage() {
 
   const refs = useAsync(() => Promise.all([api.allWebsites(), api.allDestinations(), api.allCampaigns()]), []);
   const list = useAsync(
-    () => api.posts({ status, campaign_id, destination_id, website_id, q, page, page_size: PAGE_SIZE }),
+    () => api.posts({ status, campaign_id, destination_id, website_id, q, page, page_size: PAGE_SIZE, with_guard: true }),
     [status, campaign_id, destination_id, website_id, q, page],
   );
   const [websites, dests, campaigns] = refs.data ?? [[], [], []];

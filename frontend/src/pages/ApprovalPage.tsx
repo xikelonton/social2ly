@@ -15,7 +15,7 @@ const PAGE_SIZE = 10;
 export function ApprovalPage() {
   const { user } = useAuth();
   const [page, setPage] = useState(1);
-  const list = useAsync(() => api.posts({ status: 'IN_REVIEW', page, page_size: PAGE_SIZE }), [page]);
+  const list = useAsync(() => api.posts({ status: 'IN_REVIEW', page, page_size: PAGE_SIZE, with_guard: true }), [page]);
   const refs = useAsync(() => Promise.all([api.allWebsites(), api.allDestinations()]), []);
   const [websites, dests] = refs.data ?? [[], []];
   const siteById = new Map(websites.map((w) => [w.id, w]));

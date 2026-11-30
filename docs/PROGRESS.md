@@ -1,6 +1,6 @@
 # Tiến độ & kết quả kiểm thử
 
-**Phiên bản 1.0.0 — 2026-11-30.** Đã code xong M1–M4 và kiểm thử trên môi trường local. Cần **PO nghiệm thu** và chạy thử trên staging Ubuntu.
+**Phiên bản 1.0.1 — 2026-11-30.** Đã code xong M1–M4 và kiểm thử trên môi trường local. Cần **PO nghiệm thu** và chạy thử trên staging Ubuntu.
 PO yêu cầu làm liên tục, tạm duyệt theo đề xuất trong [DECISIONS.md](DECISIONS.md) (P1–P3, D1–D28) và review sau.
 
 ## Gate theo spec §16
@@ -15,6 +15,7 @@ PO yêu cầu làm liên tục, tạm duyệt theo đề xuất trong [DECISIONS
 | Bộ test | Môi trường | Kết quả |
 |---|---|---|
 | Backend unit + integration | Windows, Python 3.11, SQLite | **149 passed** |
+| CI GitHub Actions (backend, backend-mariadb, frontend, docker) | ubuntu-24.04 | **Đạt** ở commit 8db6e57 và 45d3064 |
 | Cùng bộ test | Docker, Python 3.12, MariaDB 11.4 + Redis 7.4 | **149 passed** |
 | Lint `ruff check app tests` | — | Sạch |
 | Frontend typecheck / vitest / build | Node 24 | Không lỗi / **100 passed** / build OK (JS 107 kB gzip) |
@@ -25,6 +26,16 @@ PO yêu cầu làm liên tục, tạm duyệt theo đề xuất trong [DECISIONS
 | Import đơn CSV → analytics: EPC 750, conversion 0.5, CTR N/A; export CSV có BOM | Docker Desktop | Đạt |
 | `scripts/backup.sh` → ghi thêm dữ liệu → `scripts/restore.sh --yes` → số bản ghi trở lại như trước backup, version 0004, smoke test 7/7 | Docker Desktop (Git Bash) | Đạt |
 | `scripts/smoke-test.sh` | Docker Desktop | **7/7 PASS**; CSP có trên `/`, `/assets/` và các route SPA |
+
+### Hiệu năng (spec §13) — `backend/scripts/perf_check.py`
+Dữ liệu tổng hợp ở quy mô pilot trong DB **test** (MariaDB 11.4): 3 website, 50 kênh, 1.000 voucher, 10.000 bài, 50.000 click, 2.000 đơn. Chạy uvicorn 3 worker, 10 client đồng thời, mỗi client 20 request, trên laptop với Docker Desktop (client, API và DB cùng chạy trong một VM).
+
+| Lần đo | p95 tổng | Số endpoint vượt 500 ms |
+|---|---|---|
+| Trước khi tối ưu | 8.624 ms | 6 (posts 14 s, analytics/posts 8,7 s) |
+| Sau khi tối ưu (v1.0.1) | **228 ms** | 1: `/calendar` khoảng 1 s khi chạy song song; 50–70 ms khi gọi tuần tự (trả 1.000 bài/tuần) |
+
+Nguyên nhân đã sửa: N+1 guard ở danh sách bài; global pause bị đọc lặp lại cho từng voucher; analytics join thừa và tính KPI cho toàn bộ 10.000 bài. Analytics hiện cache 60 s. **Cần đo lại trên staging Ubuntu** trước khi nghiệm thu chỉ tiêu này.
 
 ### Đối chiếu ma trận test spec §15
 | Test | Kết quả |
@@ -68,10 +79,9 @@ PO yêu cầu làm liên tục, tạm duyệt theo đề xuất trong [DECISIONS
 
 **Kỹ thuật:**
 - Chưa có ảnh chụp UI (chưa chạy trình duyệt tự động).
-- `react-router` v6 còn 2 cảnh báo mức moderate; nên nâng lên v7.
-- CI chưa chạy trên GitHub; file workflow đã có nhưng chưa xem kết quả lần chạy đầu.
+- **Repo GitHub đang PUBLIC.** Đã kiểm tra không có secret bị commit, nhưng spec, kế hoạch marketing và prototype đều đang công khai. PO cân nhắc chuyển sang Private.
 - `docker compose build` (bake) lỗi trên Windows; trên Ubuntu chưa kiểm chứng. Xem OPERATIONS §8.
-- Bảng analytics lấy dữ liệu theo nhóm trực tiếp từ DB; cần đo p95 khi có dữ liệu cỡ pilot (10.000 bài).
+- Windows/Git Bash: vitest có thể lỗi "failed to find the current suite" do chữ cái ổ đĩa `c:`; chạy test frontend từ PowerShell. CI trên Linux không bị.
 - Rủi ro DNS rebinding khi fetch nguồn (xem SECURITY).
 
 ## Bước tiếp theo đề xuất

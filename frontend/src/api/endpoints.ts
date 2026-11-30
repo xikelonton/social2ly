@@ -1,6 +1,7 @@
 /** Typed wrappers around the /api/v1 endpoints (see backend/app/api/*.py). */
 import { request, requestBlob, type Query } from './client';
 import type {
+  CalendarItem,
   AffiliateImportCommit,
   AffiliateImportPreview,
   AffiliateOrder,
@@ -185,7 +186,7 @@ export const api = {
   media: (id: number) => request<Media>(`/media/${id}`),
   mediaFile: (id: number) => requestBlob(`/media/${id}/file`),
   calendar: (query: { start: string; end: string; destination_id?: string | number; website_id?: string | number }) =>
-    request<Post[]>('/calendar', { query }),
+    request<CalendarItem[]>('/calendar', { query }),
   assistantQueue: () => request<AssistantQueue>('/assistant/queue'),
   /* ---------- M3: publishing ops ---------- */
   postAttempts: (id: number) => request<PublishAttempt[]>(`/posts/${id}/attempts`),
