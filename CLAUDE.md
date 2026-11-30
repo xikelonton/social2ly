@@ -11,7 +11,7 @@ Prototype v0.1.0 đã giải nén ở `legacy/v0.1.0/` (chỉ tham khảo; FastA
 Windows 11, Python 3.11 (có 3.14), Node 24, npm 11, Docker 29 + Compose v5 (cần bật Docker Desktop). Git đã init (branch main), CHƯA commit. Git Bash: dùng `MSYS_NO_PATHCONV=1` khi truyền đường dẫn /configs vào container. Compose build (bake) lỗi trên Windows → build bằng `docker build -t 2ly-hub-api:latest --target runtime ./backend` (test: `-t hub-test-tests --target test`), rồi `docker compose up -d --no-build`. Target deploy: Ubuntu, Docker Compose.
 
 ## Trạng thái hiện tại (cập nhật 2026-11-30)
-**v1.0.1: M1–M4 + hardening (perf p95 228ms, react-router 7) đã push origin main. Chờ PO review/nghiệm thu.** Repo GitHub đang PUBLIC (đã báo user). Chi tiết + kết quả test: docs/PROGRESS.md; quyết định: docs/DECISIONS.md (P1-P3, D1-D28); kế hoạch kênh: docs/MARKETING_PLAN.md.
+**v1.0.1: M1–M4 + hardening (perf p95 228ms, react-router 7) đã push origin main (05f0ed1, CI xanh). Chờ PO review/nghiệm thu.** Repo GitHub đang PUBLIC (đã báo user). Chi tiết + kết quả test: docs/PROGRESS.md; quyết định: docs/DECISIONS.md (P1-P3, D1-D28); kế hoạch kênh: docs/MARKETING_PLAN.md.
 - Backend 149 test (SQLite + MariaDB), frontend 100 test, smoke 7/7, backup/restore OK trên stack local.
 - Stack local `hub` có thể đang chạy (web http://127.0.0.1:18091; `.env` local gitignored; user test *@example.com chỉ local). Dừng: `docker compose down`.
 - Việc tiếp theo phụ thuộc PO: AccessTrade key, nhóm đã xác minh, Page/Telegram + token, VPS/DNS. Chưa làm: M16 Video, M17 SEO, GA4 Data API, AI provider.
